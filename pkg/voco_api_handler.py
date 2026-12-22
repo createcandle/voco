@@ -750,6 +750,7 @@ class VocoAPIHandler(APIHandler):
                                     'llm_busy_downloading_models':self.adapter.llm_busy_downloading_models,
                                     'llm_folder_size':llm_folder_size,
                                     'llm_not_enough_disk_space':self.adapter.llm_not_enough_disk_space,
+                                    'llm_models_update_counter':self.adapter.llm_models_update_counter,
                                     'free_memory':self.adapter.free_memory,
                                     'fastest_controller_id':str(self.adapter.fastest_controller_id),
                                     'fastest_controller_score':self.adapter.fastest_controller_score,

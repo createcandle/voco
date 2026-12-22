@@ -42,6 +42,13 @@ class LlmServersMixin:
             print("check_available_memory: free_memory: " + str(self.free_memory))
 
 
+    # Large assistant models are only offered on controllers with enough memory
+    def update_assistant_details(self):
+        total_memory = self.get_memory_info('MemTotal')
+        for details in self.llm_models['assistant']['list'].values():
+            details['possible'] = total_memory >= details.get('minimal_total_memory', 0)
+
+
     # Checks which models have been downloaded, and downloads the preferred ones if they are missing
     def download_llm_models(self):
         if self.DEBUG:
@@ -49,9 +56,9 @@ class LlmServersMixin:
         try:
             self.llm_busy_downloading_models = 0
             self.llm_not_enough_disk_space = False
-            restart_required = False
+            self.update_downloaded_models() # a download can take a while
 
-            for key, already_started in {'tts':False, 'stt':self.llm_stt_started, 'assistant':self.llm_assistant_started}.items():
+            for key in ['tts', 'stt', 'assistant']:
                 self.llm_busy_downloading_models += 1
                 self.free_disk_space = int(shutil.disk_usage(self.llm_data_dir_path).free / 1000000) # in MB
 
@@ -68,15 +75,17 @@ class LlmServersMixin:
                     model_file_name = str(details['model'])
 
                     if model_file_name == 'voco':
-                        details['downloaded'] = True
                         continue
 
                     model_path = os.path.join(self.llm_data_dir_path, key, model_file_name)
 
-                    if model_file_name == preferred_model:
+                    if model_file_name == preferred_model and details.get('possible') == False:
+                        print("Warning, this controller does not have enough memory for this AI model: " + str(model_name))
+                        self.llm_assistant_not_enough_memory = True
+
+                    elif model_file_name == preferred_model:
                         if not os.path.exists(model_path):
-                            if self.download_llm_model(key, details, model_path) and already_started:
-                                restart_required = True
+                            self.download_llm_model(key, details, model_path)
 
                         if os.path.exists(model_path):
                             if self.DEBUG:
@@ -90,19 +99,34 @@ class LlmServersMixin:
 
                     details['downloaded'] = os.path.exists(model_path)
 
-            if restart_required:
-                # This will cause the STT server and the assistant to be restarted
-                os.system('pkill -f ' + str(self.llm_stt_binary_path))
-                os.system('pkill -f ' + str(self.llm_assistant_binary_path))
+            # Use the newly selected speech recognition model right away
+            self.llm_stt_enabled = str(self.persistent_data['llm_stt_model']) != 'voco'
+            if self.llm_stt_process != None and self.llm_stt_running_model != self.llm_models['stt']['active']:
+                self.stop_llm_stt_server()
+            if self.llm_stt_enabled and self.llm_stt_process == None:
+                self.restart_llm_servers = True
+
+            # Use the newly selected assistant model right away
+            self.llm_assistant_enabled = str(self.persistent_data['llm_assistant_model']) != 'voco'
+            if self.llm_assistant_process != None and self.llm_assistant_running_model != self.llm_models['assistant']['active']:
+                self.stop_ai_assistant()
+            if self.llm_assistant_enabled and self.llm_assistant_process == None:
                 self.restart_llm_servers = True
 
         except Exception as ex:
             print("Error downloading LLM models: " + str(ex))
 
         self.llm_busy_downloading_models = 0
+        self.llm_models_update_counter += 1 # lets the web interface know that it should refresh the lists of models
         self.save_to_persistent_data = True
         if self.DEBUG:
             print("\n\ndownload_llm_models DONE\n\n")
+
+
+    def update_downloaded_models(self):
+        for key in ['stt', 'assistant']:
+            for details in self.llm_models[key]['list'].values():
+                details['downloaded'] = details['model'] == 'voco' or os.path.exists(os.path.join(self.llm_data_dir_path, key, str(details['model'])))
 
 
     # Returns True if the model was downloaded

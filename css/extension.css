@@ -1403,6 +1403,7 @@ f #extension-voco-matrix-invite-management-output {
 
 .extension-voco-llm-model-downloaded-delete-button {
     position: absolute;
+    z-index: 1;
     right: 2rem;
     font-size: 2.2rem;
     border: 2rem;
@@ -1588,7 +1589,11 @@ f #extension-voco-matrix-invite-management-output {
     justify-content: space-between;
 }
 
-#extension-voco-main-llm-tts-running-panel>div {
+#extension-voco-main-llm-tts-running-panel>a {
+    color: inherit;
+    font-weight: inherit;
+    text-decoration: none;
+    cursor: pointer;
     position: relative;
     overflow: hidden;
     flex-grow: 1;
@@ -1597,12 +1602,32 @@ f #extension-voco-matrix-invite-management-output {
     min-height: 8rem;
 }
 
-#extension-voco-main-llm-tts-running-panel>div:not(:last-of-type) {
+#extension-voco-main-llm-tts-running-panel>a:not(:last-of-type) {
     margin-right: 2rem;
 }
 
-#extension-voco-main-llm-tts-running-panel>div>div {
+#extension-voco-main-llm-tts-running-panel>a>div {
     padding: .5rem;
+}
+
+#extension-voco-main-llm-tts-running-panel>a:hover,
+#extension-voco-main-llm-tts-running-panel>a:focus-visible {
+    filter: brightness(1.15);
+}
+
+/* On a narrow screen the four status icons are shown two by two */
+@media (max-width: 800px) {
+    #extension-voco-main-llm-tts-running-panel {
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    #extension-voco-main-llm-tts-running-panel>a,
+    #extension-voco-main-llm-tts-running-panel>a:not(:last-of-type) {
+        flex: 1 1 calc(50% - 1rem);
+        box-sizing: border-box;
+        min-width: 0;
+        margin-right: 0;
+    }
 }
 
 /*
@@ -1647,6 +1672,14 @@ f #extension-voco-matrix-invite-management-output {
     box-sizing: border-box;
     margin: 2rem auto 1rem auto;
 }
+#extension-voco-main-assistant-needs-stt-warning {
+    display: none;
+    text-align: center;
+}
+.extension-voco-assistant-running:not(.extension-voco-stt-running) #extension-voco-main-assistant-needs-stt-warning {
+    display: block;
+}
+
 .extension-voco-running-panel-error:empty{
 	display:none;
 }

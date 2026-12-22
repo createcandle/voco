@@ -9,7 +9,7 @@ import time
 
 from .countdown import without_prefix
 from .curtains import curtain_voice_message, get_curtain_direction
-from .util import clean_up_string_for_speaking, color_name_to_hex, get_int_or_float, hex_to_color_name, is_color, make_comparable, run_command
+from .util import cannot_reach, clean_up_string_for_speaking, color_name_to_hex, get_int_or_float, hex_to_color_name, is_color, make_comparable, run_command
 
 
 def intent_get_time(self, slots, intent_message):
@@ -184,7 +184,7 @@ def intent_set_timer(self, slots, intent_message):
                     voice_message = "Starting a countdown for " + time_delta_voice_message
 
             else:
-                voice_message = "A countdown can not last longer than 4 weeks"
+                voice_message = "Sorry, a countdown can not last longer than 4 weeks"
 
         elif str(slots['timer_type']) == "wake":
             self.add_action_time({"intent_message":intent_message,"moment":moment,"type":"wake","slots":slots})
@@ -435,7 +435,9 @@ def intent_stop_timer(self, slots, intent_message):
             if self.DEBUG:
                 print("Removing last ") #+ str(slots['timer_type'])) # TODO: currently this just removes the last created, and not the last created of a specific type. It may be wise to move different timer types into separate lists, and let the clock loop over those separate lists.
 
-            if self.timer_counts.get(str(slots['timer_type']), 0) == 0:
+            self.update_timer_counts() # normally only done once a second
+            total_timer_count = self.timer_counts.get(str(slots['timer_type']), 0)
+            if total_timer_count == 0:
                 voice_message = "There are no " + str(slots['timer_type']) + "s set."
             else:
                 try:
@@ -473,7 +475,7 @@ def intent_stop_timer(self, slots, intent_message):
                                     removed_timer_count += 1
 
                         removed_count_message = str(removed_timer_count) # human readable version
-                        if removed_timer_count == self.timer_counts.get(str(slots['timer_type']), 0):
+                        if removed_timer_count == total_timer_count:
                             removed_count_message = "all" # Explain that we removed all timers of the type
 
                         if removed_timer_count == 1:
@@ -559,7 +561,7 @@ def intent_get_boolean(self, slots, intent_message, found_properties):
                         print("get boolean: api_get returned an error")
                     if str(api_result[key]) != '204':
                         if len(found_properties) == 1 or (loop_counter == len(found_properties) and voice_message == ""):
-                            voice_message = "I could not get the value for " + str(found_property['thing'])
+                            voice_message = cannot_reach(found_property['thing'])
                             break
                         else:
                             continue # maybe better luck with the next found_property
@@ -619,7 +621,7 @@ def intent_get_boolean(self, slots, intent_message, found_properties):
             if slots['thing'] != None and slots['thing'] != 'all':
                 voice_message += "I couldn't find a match for your request. "
             else:
-                voice_message = "I couldn't find a matching device. "
+                voice_message = "Sorry, I couldn't find a matching device. "
 
         if voice_message == "":
             if slots['property'] != None:
@@ -695,7 +697,7 @@ def intent_get_value(self, slots, intent_message,found_properties):
                         if self.DEBUG:
                             print("Network Error")
                         if str(api_result[key]) != '204':
-                            voice_message = "Sorry, " + str(found_property['thing']) + " seems to be disconnected. "
+                            voice_message = cannot_reach(found_property['thing'])
                             break
 
                     api_value = api_result[key]
@@ -804,7 +806,7 @@ def intent_get_value(self, slots, intent_message,found_properties):
                         voice_message += " . "
 
             if disconnect_count == len(found_properties) and slots['thing'] != None: # It seems every attempt to get a property value resulted in a 'None' value being returned
-                voice_message = "Sorry, " + str(found_properties[0]['thing']) + " seems to be disconnected."
+                voice_message = cannot_reach(found_properties[0]['thing'])
 
         else:
             if self.DEBUG:
@@ -1012,7 +1014,7 @@ def intent_set_state(self, slots, intent_message, found_properties, delayed_acti
 
                     if key == "error":
                         if str(api_result[key]) == '500':
-                            voice_message = "Sorry, " + str(found_property['thing']) + " seems to be disconnected. "
+                            voice_message = cannot_reach(found_property['thing'])
                             continue
 
                         elif str(api_result[key]) == '204': # the api returned an empty string
@@ -1413,7 +1415,7 @@ def intent_set_value(self, slots, intent_message, found_properties, original_val
 
                             if key == "error":
                                 if str(api_result[key]) != '204':
-                                    voice_message += str(found_property['thing']) + " seems to be disconnected. "
+                                    voice_message += cannot_reach(found_property['thing'])
                                     continue
 
                             else:
@@ -1565,7 +1567,7 @@ def intent_set_value(self, slots, intent_message, found_properties, original_val
 
                         if key == "error":
                             if str(api_result[key]) != '204':
-                                voice_message = "Sorry, " + str(found_property['thing']) + " seems to be disconnected. "
+                                voice_message = cannot_reach(found_property['thing'])
                                 break
 
                         else:

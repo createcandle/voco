@@ -432,43 +432,43 @@
 							
 							
 							
-							<div data-extension-voco-href="#extension-voco-main-llm-wakeword">
+							<a href="#extension-voco-main-llm-wakeword" title="Go to the wake word settings">
 								<div id="extension-voco-main-llm-wakeword-not-running" class="extension-voco-vlak extension-voco-orange-bg">
 									<p><span class="extension-voco-unicode-icon-medium">🗯👂</span><span class="extension-voco-running-panel-name">Wake Word<br/>is not running</span><span id="extension-voco-main-llm-wakeword-error" class="extension-voco-running-panel-error"></span></p>
 								</div>
 								<div id="extension-voco-main-llm-wakeword-running" class="extension-voco-vlak extension-voco-green-bg">
 									<p><span class="extension-voco-unicode-icon-medium">🗯👂</span><span class="extension-voco-running-panel-name">Wake Word<br/>is running</span></p>
 								</div>
-							</div>
+							</a>
 							
-							<div data-extension-voco-href="#extension-voco-main-llm-stt">
+							<a href="#extension-voco-main-llm-stt" title="Go to the speech recognition settings">
 								<div id="extension-voco-main-llm-stt-not-running" class="extension-voco-vlak extension-voco-orange-bg">
 									<p><span class="extension-voco-unicode-icon-medium">💬➠📝</span><span class="extension-voco-running-panel-name">Speech-to-Text<br/>is not running</span><span id="extension-voco-main-llm-stt-error" class="extension-voco-running-panel-error"></span></p>
 								</div>
 								<div id="extension-voco-main-llm-stt-running" class="extension-voco-vlak extension-voco-green-bg">
 									<p><span class="extension-voco-unicode-icon-medium">💬➠📝</span><span class="extension-voco-running-panel-name">Speech-to-Text<br/>is running</span></p>
 								</div>
-							</div>
+							</a>
 							
-							<div data-extension-voco-href="#extension-voco-main-llm-tts">
+							<a href="#extension-voco-main-llm-tts" title="Go to the voice synthesis settings">
 								<div id="extension-voco-main-llm-tts-not-running" class="extension-voco-vlak extension-voco-orange-bg">
 									<p><span class="extension-voco-unicode-icon-medium">📝➠📢</span><span class="extension-voco-running-panel-name">Text-to-Speech<br/>is not running</span><span id="extension-voco-main-llm-tts-error" class="extension-voco-running-panel-error"></span></p>
 								</div>
 								<div id="extension-voco-main-llm-tts-running" class="extension-voco-vlak extension-voco-green-bg">
 									<p><span class="extension-voco-unicode-icon-medium">📝➠📢</span><span class="extension-voco-running-panel-name">Text-to-Speech<br/>is running</span></p>
 								</div>
-							</div>
+							</a>
 							
 							
 						
-							<div data-extension-voco-href="#extension-voco-main-llm-assistant">
+							<a href="#extension-voco-main-llm-assistant" title="Go to the AI assistant settings">
 								<div id="extension-voco-main-llm-assistant-not-running" class="extension-voco-vlak extension-voco-orange-bg">
 									<p><span class="extension-voco-unicode-icon-medium">👾</span><span class="extension-voco-running-panel-name">AI Assistant<br/>is not running</span><span id="extension-voco-main-llm-assistant-error" class="extension-voco-running-panel-error"></span></p>
 								</div>
 								<div id="extension-voco-main-llm-assistant-running" class="extension-voco-vlak extension-voco-green-bg">
 									<p><span class="extension-voco-unicode-icon-medium">👾</span><span class="extension-voco-running-panel-name">AI assistant<br/>is running</span></p>
 								</div>
-							</div>
+							</a>
 						</div>
 						
 						<div id="extension-voco-main-llm-playground" class="extension-voco-vlak">
@@ -501,7 +501,7 @@
 					</div>
 					
 					
-					<div class="extension-voco-vlak">
+					<div id="extension-voco-main-llm-wakeword" class="extension-voco-vlak">
                         
 						<h2>Wake word</h2>
                     
@@ -517,8 +517,7 @@
 					</div>
 					
 					
-					<a name="extension-voco-main-llm-tts"></a>
-					<div class="extension-voco-vlak">
+					<div id="extension-voco-main-llm-tts" class="extension-voco-vlak">
                         
 						<h2>Voice synthesis</h2>
                     
@@ -533,8 +532,7 @@
 						</ul>
 					</div>
 					
-                    <a name="extension-voco-main-llm-stt"></a>
-					<div class="extension-voco-vlak">
+                    <div id="extension-voco-main-llm-stt" class="extension-voco-vlak">
                         
 						<h2>Speech recognition</h2>
                     
@@ -551,14 +549,17 @@
 
 					</div>
 					
-					<a name="extension-voco-main-llm-assistant"></a>
-					<div class="extension-voco-vlak">
+					<div id="extension-voco-main-llm-assistant" class="extension-voco-vlak">
                         
 						<h2>AI assistant</h2>
                     
                         <p>An AI assistant can give answers to simple questions, such as "What is the capital of Portugal?". This feature requires the most memory and disk space, so a Raspberry Pi 5 with 8GB of memory is recommended.</p>
 						<p>Be aware that the models that can run on Candle are not as advanced or powerful as commercial cloud-based versions. The assistant will make mistakes, so don't rely on it for anything serious such as life-threatening situations.</p>
 						
+						<div id="extension-voco-main-assistant-needs-stt-warning" class="extension-voco-vlak">
+							<p>To ask the assistant questions by voice, Speech-to-Text AI must also be enabled. You can do that at <a href="#extension-voco-main-llm-stt">Speech recognition</a>. Asking questions via text chat works without it.</p>
+						</div>
+
 						<ul id="extension-voco-assistant-models-list" class="extension-voco-llm-models-list">
 							<li>
 			                    <div class="extension-voco-spinner">

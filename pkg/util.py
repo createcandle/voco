@@ -13,6 +13,10 @@ import subprocess
 from time import sleep
 from difflib import SequenceMatcher as SM
 
+# Voco normally tries another interpretation of the sentence if a response starts with "Sorry", and stays silent if none of them work out.
+# With these responses it is clear what the user wanted, so they are always spoken.
+SPOKEN_SORRY = ("Sorry, I can't reach ", "Sorry, I couldn't find a matching device", "Sorry, a countdown can not")
+
 color_dictionary = {
   'black': '#000000',
   'silver': '#c0c0c0',
@@ -832,6 +836,18 @@ def randomHex(random_chars=12, alphabet="0123456789abcdef"):
     return ''.join([r.choice(alphabet) for i in range(random_chars)])
 
 
+# For example 'asimddp', which speeds up AI models. The Raspberry Pi 5 has it, the Pi 3 and 4 don't.
+def cpu_has_feature(feature):
+    try:
+        with open('/proc/cpuinfo') as f:
+            for line in f:
+                if line.lower().startswith('features'):
+                    return feature in line.split()
+    except Exception as ex:
+        print("Error, could not read the features of the processor: " + str(ex))
+    return False
+
+
 def get_env():
     my_env = os.environ.copy()
     if not "DISPLAY" in my_env:
@@ -853,3 +869,14 @@ def get_env():
                     my_env.setdefault(str(line.split('=', 1)[0]).strip(), dbus_value)
 
     return my_env
+
+
+def cannot_reach(thing_title):
+    title = str(thing_title)
+    if not title.lower().startswith(('the ', 'my ')):
+        title = "the " + title
+    return "Sorry, I can't reach " + title + " right now. "
+
+
+def should_try_next_intent(voice_message):
+    return voice_message.startswith('Sorry') and not voice_message.startswith(SPOKEN_SORRY)

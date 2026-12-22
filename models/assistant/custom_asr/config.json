@@ -87,13 +87,13 @@
         "rule3": {
             "maxRelativeCost": 8.0, 
             "minTrailingSilence": 1.0, 
-            "minUtteranceLength": 0.0, 
+            "minUtteranceLength": 2.5, 
             "mustContainNonsilence": true
         }, 
         "rule2": {
             "maxRelativeCost": 5.5, 
             "minTrailingSilence": 0.7, 
-            "minUtteranceLength": 0.0, 
+            "minUtteranceLength": 2.5, 
             "mustContainNonsilence": true
         }, 
         "rule1": {
@@ -111,7 +111,7 @@
         "rule4": {
             "maxRelativeCost": 2.5, 
             "minTrailingSilence": 0.5, 
-            "minUtteranceLength": 0.0, 
+            "minUtteranceLength": 2.5, 
             "mustContainNonsilence": true
         }
     }, 

@@ -8,6 +8,9 @@ import time
 from .util import run_command, get_ip, valid_ip, avahi_detect_gateways
 
 
+QUESTION_WORDS = ('what', "what's", 'who', "who's", 'where', "where's", 'when', 'why', 'which', 'how')
+
+
 class ControllersMixin:
     """Finding and keeping track of other Voco controllers on the local network."""
 
@@ -145,6 +148,44 @@ class ControllersMixin:
         self.fastest_controller_score = fastest_score
         self.fastest_controller_id = fastest_id
         self.fastest_controller_last_ping_time = fastest_last_ping_time
+
+
+    # Is there a controller, possibly this one, that can turn speech into text with an AI model?
+    def advanced_stt_is_available(self):
+        if self.llm_enabled and self.llm_stt_enabled and self.llm_stt_started:
+            return True
+        return self.fastest_controller_id != None and self.fastest_controller_last_ping_time > time.time() - 60
+
+
+    # Snips only recognizes a limited number of words, so it can not be used to ask the assistant something. It would for example not hear "Germany".
+    # Returns True if the user was told about this.
+    def explain_missing_stt(self, sentence, intent):
+        words = str(sentence).lower().split()
+        if len(words) < 3 or words[0] not in QUESTION_WORDS or self.find_assistant_controller() == None:
+            return False
+        self.speak("Sorry, I can only answer that if Speech to Text AI is enabled. ", intent=intent)
+        return True
+
+
+    # Returns the site ID of the controller that should answer questions, or None if there is no AI assistant available.
+    # A controller that also has advanced speech recognition is preferred, but an assistant can also answer without it.
+    def find_assistant_controller(self):
+        if self.mqtt_connected and self.fastest_controller_id != None and self.fastest_controller_last_ping_time > time.time() - 60:
+            return self.fastest_controller_id
+
+        best_score = 0
+        best_id = None
+        if self.llm_enabled and self.llm_assistant_enabled and self.llm_assistant_started and self.persistent_data['assistant']:
+            best_score = self.hardware_score + 4 # same advantage as in update_fastest_controller
+            best_id = self.persistent_data['site_id']
+
+        if self.mqtt_client != None and self.mqtt_connected:
+            for other in list(self.mqtt_others.values()):
+                if other.get('has_assistant') == True and other.get('last_seen', 0) > time.time() - 60 and other.get('siteId') != None and other.get('hardware_score', 0) > best_score:
+                    best_score = other['hardware_score']
+                    best_id = str(other['siteId'])
+
+        return best_id
 
 
     def parse_ping(self,payload,ping_type="ping"):

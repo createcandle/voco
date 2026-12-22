@@ -4,7 +4,7 @@
 import json
 import time
 
-from .util import randomHex, simpler_fuzz
+from .util import randomHex, should_try_next_intent, simpler_fuzz
 from .curtains import is_curtain_command, use_spoken_stop_for_curtains
 from .intentions import intent_get_date, intent_get_time, intent_set_timer, intent_get_timer_count, intent_list_timers, intent_stop_timer, intent_get_value, intent_set_state, intent_set_value, intent_get_boolean
 
@@ -152,7 +152,7 @@ class IntentRouterMixin:
                 print("\nBEST confidenceScore: " + str(best_confidence_score) + '  -> ' + str(most_likely_intent))
 
             if best_confidence_score > 0.3: #self.confidence_score_threshold:
-                if (self.llm_assistant_started or (self.fastest_controller_id != None and self.fastest_controller_last_ping_time > time.time() - 60)) and most_likely_intent == 'get_time' and 'time' not in sentence and best_confidence_score < 0.9:
+                if self.find_assistant_controller() != None and most_likely_intent == 'get_time' and 'time' not in sentence and best_confidence_score < 0.9:
                     if self.DEBUG:
                         print("Skipping testing get_time intent that doesn't have the word 'time' in it because an assistant is available")
                 else:
@@ -196,8 +196,11 @@ class IntentRouterMixin:
         if len(all_possible_intents) == 0 and self.persistent_data['is_satellite'] == False:
             if self.DEBUG:
                 print("POSSIBLE INTENTS LIST IS EMPTY")
-            self.try_again_via_assistant = True
-            self.try_llm_stt()
+            if self.advanced_stt_is_available():
+                self.try_again_via_assistant = True
+                self.try_llm_stt()
+            else:
+                self.explain_missing_stt(sentence, intent_message)
             return
         else:
             if self.DEBUG:
@@ -257,15 +260,15 @@ class IntentRouterMixin:
             elif word_count < 3 and 'unknownword' in sentence:
                 if self.DEBUG:
                     print("heard short unclear snippet of text. Aborting. Heard sentence was: " + str(sentence))
-                if (self.llm_stt_started or (self.fastest_controller_id != None and time.time() < self.fastest_controller_last_ping_time + 60)) and 'id' in intent_message and not intent_message['id'].endswith('fafafafa'):
+                if self.advanced_stt_is_available() and 'id' in intent_message and not intent_message['id'].endswith('fafafafa'):
                     if self.DEBUG:
                         print("Perhaps STT can still make something of this")
                     self.try_again_via_stt = True
-                    self.try_llm_stt()
+                    self.try_llm_stt(intent_message)
                 else:
                     if self.DEBUG:
                         print("STT not a possibility, aborting.")
-                    self.speak("I didn't quite get that",intent=intent_message)
+                    self.speak("Sorry, I didn't quite get that",intent=intent_message)
                     self.try_again_via_stt = False
                     return
 
@@ -275,7 +278,7 @@ class IntentRouterMixin:
                         print("spotted unknownword in sentence")
 
                     if this_is_origin_site:
-                        if self.llm_enabled and self.llm_stt_enabled and self.llm_stt_started and 'origin' in intent_message and intent_message['origin'] == 'voice' and best_confidence_score != 1:
+                        if self.advanced_stt_is_available() and 'origin' in intent_message and intent_message['origin'] == 'voice':
                             if self.DEBUG:
                                 print("\n⏰\nSTOPWATCH: + " + str(time.time() - self.llm_stt_stopwatch) + ', ' + str(time.time() - self.llm_stt_stopwatch_start))
                                 print("Setting try_again_via_stt to True")
@@ -287,7 +290,7 @@ class IntentRouterMixin:
                                 self.send_pairing_prompt( "misheard: " + str(sentence) )
                             if self.DEBUG:
                                 print("Not trying again via LLM STT")
-                            self.speak("I didn't quite get that",intent=intent_message)
+                            self.speak("Sorry, I didn't quite get that",intent=intent_message)
                             self.try_again_via_stt = False
                     else:
                         if self.DEBUG:
@@ -616,13 +619,13 @@ class IntentRouterMixin:
                     if self.DEBUG:
                         print("incoming intent is get_time")
                     voice_message = intent_get_time(self, slots, intent_message)
-                    if not voice_message.startswith('Sorry'):
+                    if not should_try_next_intent(voice_message):
                         stop_looping = True
                         break
                 elif incoming_intent == 'set_timer':
                     if "timer" in sentence or "alarm" in sentence or "countdown" in sentence or "wake" in sentence or "remind" in sentence:
                         voice_message = intent_set_timer(self, slots, intent_message)
-                        if not voice_message.startswith('Sorry'):
+                        if not should_try_next_intent(voice_message):
                             stop_looping = True
                             break
                     else:
@@ -630,17 +633,17 @@ class IntentRouterMixin:
                         break
                 elif incoming_intent == 'get_timer_count':
                     voice_message = intent_get_timer_count(self, slots, intent_message)
-                    if not voice_message.startswith('Sorry'):
+                    if not should_try_next_intent(voice_message):
                         stop_looping = True
                         break
                 elif incoming_intent == 'list_timers':
                     voice_message = intent_list_timers(self, slots, intent_message)
-                    if not voice_message.startswith('Sorry'):
+                    if not should_try_next_intent(voice_message):
                         stop_looping = True
                         break
                 elif incoming_intent == 'stop_timer':
                     voice_message = intent_stop_timer(self, slots, intent_message)
-                    if not voice_message.startswith('Sorry'):
+                    if not should_try_next_intent(voice_message):
                         stop_looping = True
                         break
                 elif self.token == "" or self.token == None:
@@ -878,7 +881,7 @@ class IntentRouterMixin:
                     print("voice message from loop started with OK, so we are definitely done.")
                 break
 
-            elif voice_message.startswith('Sorry'):
+            elif should_try_next_intent(voice_message):
                 if final_test == False:
                     if self.DEBUG:
                         print("Voice message starts with 'Sorry'. But this is not yet the final test. Doing 'continue'.")
@@ -899,7 +902,7 @@ class IntentRouterMixin:
             if first_voice_message != "":
                 voice_message = first_voice_message
 
-        if voice_message.startswith('Sorry'):
+        if should_try_next_intent(voice_message):
             # restore the error from the first loop, which is probably more useful
             if first_voice_message != "":
                 if self.DEBUG:
@@ -932,7 +935,7 @@ class IntentRouterMixin:
                 print(" * is_satellite            : " + str(self.persistent_data['is_satellite']))
 
             # TODO: doesn't this cause some results to strand here that should go on to the AI Assistant?
-            if self.persistent_data['is_satellite'] and this_is_origin_site == False and found_thing_on_satellite == False and voice_message.startswith('Sorry'):
+            if self.persistent_data['is_satellite'] and this_is_origin_site == False and found_thing_on_satellite == False and should_try_next_intent(voice_message):
                 if self.DEBUG:
                     print("\n\nI am a satellite that handles thing intents, but couldn't find a good thing match, so I won't ask the main controller to speak my sorry message\n\nEND\n\n")
                 # this is a satellite, and the voice request did not originate here, and checking for a matching thing failed here
@@ -944,15 +947,15 @@ class IntentRouterMixin:
                     print("\n(...) " + str(voice_message))
                     print("self.llm_assistant_started? " + str(self.llm_assistant_started))
 
-                if (best_confidence_score != 1
+                # Snips can be very sure about a wrong interpretation, because it only knows a limited number of words
+                if ((best_confidence_score != 1 or self.check_if_message_is_for_actuators(sentence) == False)
                     and self.llm_enabled
                     and (voice_message == ''
                         or voice_message.startswith("Sorry, I don't understand")
                         or voice_message.startswith("Sorry, I couldn't find a match"))
                     and message_passed_to_other_controller == False
                     and multi_thing_command == False
-                    and (self.llm_assistant_started
-                        or (self.fastest_controller_id != None and self.fastest_controller_last_ping_time > time.time() - 60))
+                    and self.find_assistant_controller() != None
                     ):
                     if self.DEBUG:
                         print("\nThe final message was empty or 'Sorry, I don't understand', and an assistant is available, so the AI assistant can take a shot at it\n")
@@ -984,23 +987,14 @@ class IntentRouterMixin:
 
                     # self.llm_stt_done is no longer needed. It was used as a flag when the STT process started in paralel, as soon as the audio recording was complete.
                     # TODO: also check if main controller has assistant up and running? Then it could handle that too if an assistant is not available locally.
-                    elif (self.llm_stt_started or self.fastest_controller_id != None): # and self.llm_stt_done == False:
+                    elif self.advanced_stt_is_available():
                         if self.DEBUG:
                             print("intent has undefined origin, or origin was voice. setting self.try_again_via_assistant to true")
                         self.try_again_via_assistant = True
                         self.try_llm_stt(intent=intent_message)
 
-                    elif self.llm_stt_started == False:
-                        if self.DEBUG:
-                            print("llm_stt has not started (or has crashed), so that avenue is not available. Falling back to just speaking the voice_message: " + str(voice_message))
-
-                        # TODO: why only speak if the intent's siteId is not this site_id?
-                        if self.persistent_data['is_satellite'] == False:
-                            self.speak(voice_message,intent=intent_message)
-
-                    else:
-                        if self.DEBUG:
-                            print("\nERROR, This should not happen.\n")
+                    elif self.explain_missing_stt(sentence, intent_message) == False and self.persistent_data['is_satellite'] == False:
+                        self.speak(voice_message,intent=intent_message)
 
                     if self.DEBUG:
                         print("\n⏰\nSTOPWATCH: + " + str(time.time() - self.llm_stt_stopwatch) + ', ' + str(time.time() - self.llm_stt_stopwatch_start))
@@ -1020,7 +1014,7 @@ class IntentRouterMixin:
                         print(" - fastest_controller_score: " + str(self.fastest_controller_score))
                         print(" - fastest_controller_last_ping_time delta: " + str(int(time.time() - self.fastest_controller_last_ping_time)))
                         print(" - message_passed_to_other_controller: " + str(message_passed_to_other_controller))
-                    if voice_message.startswith('Sorry') and not voice_message.startswith("Sorry, I couldn't find the "): # that one is about curtains
+                    if should_try_next_intent(voice_message) and not voice_message.startswith("Sorry, I couldn't find the "): # that one is about curtains
                         if self.DEBUG:
                             self.speak("Debug, almost spoke: " + str(voice_message), intent=intent_message)
                     else:

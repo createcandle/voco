@@ -125,243 +125,127 @@ STT_MODELS = {
 
 # ASSISTANT
 
+# Tells the model how to behave. Used with every model that supports it.
+ASSISTANT_SYSTEM_PROMPT = "You are a helpful voice assistant in a home. Answer in one or two short sentences of plain text that can be spoken aloud. If you do not know the answer, say so."
+
+# The assistant uses the conversation format that is stored inside each model file. That also works for custom models.
+# Models that would first "think" out loud before answering need their own version of that format, which skips the thinking.
+CHATML_WITHOUT_THINKING = """{% for m in messages %}{{ "<|im_start|>" + m["role"] + "\\n" + m["content"] + "<|im_end|>\\n" }}{% endfor %}{% if add_generation_prompt %}{{ "<|im_start|>assistant\\n<think>\\n\\n</think>\\n\\n" }}{% endif %}"""
+
+# The format inside the Phi 4 Mini file adds an end marker which makes llama.cpp cut off the beginning of each follow-up question
+PHI_TEMPLATE = """{% for m in messages %}{{ "<|" + m["role"] + "|>" + m["content"] + "<|end|>" }}{% endfor %}{% if add_generation_prompt %}{{ "<|assistant|>" }}{% endif %}"""
+
+# size: size of the download in MB
+# memory: how much memory the model uses in MB (measured)
+# minimal_total_memory: only offer the model on controllers that have at least this much memory in MB. A Raspberry Pi with 8 GB reports a little less than 8000.
+# developer: only show the model in developer mode
+# system_prompt: set to False if the model does not accept a system prompt
+# may_think: the model sometimes still thinks out loud, so Voco has to wait for the complete answer before it can start speaking
+# chat_template: replaces the conversation format from the model file
 ASSISTANT_MODELS = {
     'Basic':{'model':'voco',
         'description':'Do not use any Assistant AI.',
         'model_url':'',
         'downloaded':True
     },
-    'TinyMistral 248M SFT v4':{'model':'TinyMistral-248M-SFT-v4.Q4_K_M.gguf',
-        'size':156,
+    'Granite 4.0 350M':{'model':'granite-4.0-h-350m-Q8_0.gguf',
+        'size':366,
+        'memory':800,
+        'minimal_total_memory':1500,
+        'description':'Recommended. Small and fast. Made by IBM.',
+        'model_url':'https://huggingface.co/ibm-granite/granite-4.0-h-350m-GGUF/resolve/main/granite-4.0-h-350m-Q8_0.gguf'
+    },
+    'Granite 4.0 1B':{'model':'granite-4.0-h-1b-Q4_K_M.gguf',
+        'size':901,
+        'memory':1900,
+        'minimal_total_memory':3000,
+        'description':'Knows more than the 350M version, but is slower. Made by IBM.',
+        'model_url':'https://huggingface.co/ibm-granite/granite-4.0-h-1b-GGUF/resolve/main/granite-4.0-h-1b-Q4_K_M.gguf'
+    },
+    'LFM2.5 1.2B Instruct':{'model':'LFM2.5-1.2B-Instruct-Q4_K_M.gguf',
+        'size':731,
+        'memory':1500,
+        'minimal_total_memory':3000,
+        'description':'Made by Liquid AI.',
+        'model_url':'https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_K_M.gguf'
+    },
+    'LFM3 1.7B':{'model':'LFM3-1.7B-QAD-Q4_0.gguf',
+        'size':1050,
+        'memory':2150,
+        'minimal_total_memory':3000,
         'developer':True,
-        'description':'This is a minuscule AI model of just 156Mb in size. It will likely produce useless answers to your questions.',
-        'model_url':'https://huggingface.co/Felladrin/gguf-TinyMistral-248M-SFT-v4/resolve/main/TinyMistral-248M-SFT-v4.Q4_K_M.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
-    },
-    'BitNet 2B':{'model':'ggml-model-i2_s.gguf',
-        'size':1200,
-        'description':'Made by Microsoft',
-        'runner':'llama-bitnet-cli',
-        'model_url':'https://huggingface.co/microsoft/bitnet-b1.58-2B-4T-gguf/resolve/main/ggml-model-i2_s.gguf',
-        'prompts':{
-            'system':'',
-            'user':'<|prompt|>{user_prompt}</s>',
-            'reverse':'<|answer|>',
-            'end':'</s>'
-        }
-    },
-    'Danube 3 500M Chat':{'model':'h2o-danube3-500m-chat.Q4_0.gguf',
-        'size':500,
-        'description':'Danube is made in Europe.',
-        'model_url':'https://huggingface.co/RichardErkhov/h2oai_-_h2o-danube3-500m-chat-gguf/resolve/main/h2o-danube3-500m-chat.Q4_0.gguf',
-        'prompts':{
-            'system':'',
-            'user':'<|prompt|>{user_prompt}</s>',
-            'reverse':'<|answer|>',
-            'end':'</s>'
-        }
-    },
-    'TinyLlama 1.1B Q2 Chat':{'model':'TinyLlama-1.1B-Chat-v1.0.Q2_K.gguf',
-        'size':500,
-        'developer':True,
-        'description':'This is a minuscule AI model of just 500Mb in size. It makes many mistakes and does not contain a lot of knowledge, but it might be fun to try on low-memory systems.',
-        'model_url':'https://huggingface.co/jartine/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/TinyLlama-1.1B-Chat-v1.0.Q2_K.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
-    },
-    'TinyLlama 1.1B Q4 OpenOrca':{'model':'tinyllama-1.1b-1t-openorca.Q4_K_M.gguf',
-        'size':700,
-        'developer':True,
-        'description':'A 700Mb model which contains slightly more knowledge. The default.',
-        'model_url':'https://huggingface.co/TheBloke/TinyLlama-1.1B-1T-OpenOrca-GGUF/resolve/main/tinyllama-1.1b-1t-openorca.Q4_K_M.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
+        'description':'The newer and larger model from Liquid AI.',
+        'model_url':'https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/main/LFM3-1.7B-QAD-Q4_0.gguf',
+        'chat_template':CHATML_WITHOUT_THINKING,
+        'may_think':True
     },
     'Gemma 3 1B Instruct':{'model':'gemma-3-1b-it-Q4_0.gguf',
-        'size':750,
-        'description':'Made by Google',
-        'model_url':'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_0.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
-    },
-    'Unsloth 4Bit':{'model':'ent_val_personal_4bit_gguf-unsloth.Q4_K_M.gguf',
-        'size':700,
-        'developer':True,
-        'description':'Unknown and anonymous model',
-        'model_url':'https://huggingface.co/omniquad/ent_val_personal_4bit_gguf/resolve/main/ent_val_personal_4bit_gguf-unsloth.Q4_K_M.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
-    },
-    'Rocket 3B':{'model':'rocket-3b.Q5_K_M.gguf',
-        'size':2000,
-        'developer':True,
-        'description':'Named after the small but powerful Rocket in the Guardians of the Galaxy movies.',
-        'model_url':'https://huggingface.co/TheBloke/rocket-3B-GGUF/resolve/main/rocket-3b.Q5_K_M.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
-    },
-    'Phi 2':{'model':'phi-2.Q4_K_S.gguf',
-        'size':1650,
-        'developer':True,
-        'description':'A model made by Microsoft. It was mostly trained on educational textbooks, so it can help with school homework, but might give long-winded answers.',
-        'model_url':'https://huggingface.co/TheBloke/phi-2-GGUF/resolve/main/phi-2.Q4_K_S.gguf',
-        'prompts':{
-            'system':'',
-            'user':'Alice: {user_prompt}\nBob: ',
-            'reverse':'Alice:',
-            'end':''
-        }
-    },
-    'Dolphin 2.6 Phi 2':{'model':'dolphin-2_6-phi-2.Q4_K_M.gguf',
-        'size':1800,
-        'developer':True,
-        'description':'Based on the Phi-2 model made by Microsoft. It was mostly trained on educational textbooks, so it could help with school homework. It might give long-winded answers.',
-        'model_url':'https://huggingface.co/TheBloke/dolphin-2_6-phi-2-GGUF/resolve/main/dolphin-2_6-phi-2.Q4_K_M.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
+        'size':722,
+        'memory':1550,
+        'minimal_total_memory':3000,
+        'description':'Made by Google.',
+        'model_url':'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_0.gguf'
     },
     'Phi 4 Mini':{'model':'Phi-4-mini-instruct-q4_0.gguf',
-        'size':2400,
-        'description':'Created by Microsoft.',
+        'size':2167,
+        'memory':4500,
+        'minimal_total_memory':7000,
+        'description':'Needs a controller with 8 GB of memory. Made by Microsoft.',
         'model_url':'https://huggingface.co/Mungert/Phi-4-mini-instruct-GGUF/resolve/main/Phi-4-mini-instruct-q4_0.gguf',
-        'prompts':{
-            'system':'<|system|>{system_message}<|end|>',
-            'user':'<|user|>{user_prompt}<|end|>',
-            'reverse':'<|assistant|>{assistant_name}',
-            'end':'<|end|>'
-        }
+        'chat_template':PHI_TEMPLATE
     },
-    'Mistral 7B Instruct':{'model':'mistral-7b-instruct-v0.1.Q4_K_M.gguf',
-        'size':4000,
-        'developer':True,
-        'description':'A popular model which requires quite a bit of memory.',
-        'model_url':'https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.1-GGUF/resolve/main/mistral-7b-instruct-v0.1.Q4_K_M.gguf',
-        'prompts':{
-            'system':'<s>[INST] What is your favourite condiment? [/INST]\nWell, I am quite partial to a good squeeze of fresh lemon juice. It adds just the right amount of zesty flavour to whatever I am cooking up in the kitchen!</s> ',
-            'user':'[INST]{user_prompt}[/INST]',
-            'reverse':'',
-            'end':''
-        }
+    'Ministral 3 3B':{'model':'Ministral-3-3B-Instruct-2512-Q4_K_M.gguf',
+        'size':2147,
+        'memory':4500,
+        'minimal_total_memory':7000,
+        'description':'Needs a controller with 8 GB of memory. Made in Europe, by Mistral.',
+        'model_url':'https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/main/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf'
     },
-    'Openhermes 2.5 Mistral 7b':{'model':'openhermes-2.5-mistral-7b.Q4_K_M.gguf',
-        'size':4000,
+    'Danube 3 500M Chat':{'model':'h2o-danube3-500m-chat-Q4_K_M.gguf',
+        'size':318,
+        'memory':700,
+        'minimal_total_memory':1500,
         'developer':True,
-        'description':'The OpenHermes version of the popular Mistral 7B model. Supposedly contains a lot of useful information.',
-        'model_url':'https://huggingface.co/TheBloke/OpenHermes-2.5-Mistral-7B-GGUF/resolve/main/openhermes-2.5-mistral-7b.Q4_K_M.gguf',
-        'prompts':{
-            'system':'<|im_start|>system\\n{system_message}<|im_end|>',
-            'user':'<|im_start|>user\\n{user_prompt}<|im_end|> \\n ',
-            'reverse':'<|im_start|>{assistant_name}',
-            'end':'<|im_end|>'
-        }
+        'description':'Made by H2O.ai.',
+        'model_url':'https://huggingface.co/h2oai/h2o-danube3-500m-chat-GGUF/resolve/main/h2o-danube3-500m-chat-Q4_K_M.gguf',
+        'system_prompt':False
     },
-    'CapybaraHermes 2.5 Mistral 7b':{'model':'capybarahermes-2.5-mistral-7b.Q4_K_M.gguf',
-        'size':4400,
+    'Qwen3 0.6B':{'model':'Qwen3-0.6B-Q8_0.gguf',
+        'size':639,
+        'memory':1600,
+        'minimal_total_memory':3000,
         'developer':True,
-        'description':'The Capybara OpenHermes version of the popular Mistral 7B model. Supposedly contains a lot of useful information.',
-        'model_url':'https://huggingface.co/TheBloke/CapybaraHermes-2.5-Mistral-7B-GGUF/resolve/main/capybarahermes-2.5-mistral-7b.Q4_K_M.gguf',
-    },
-    'Openchat 3.5 Mistral 7b':{'model':'openchat_3.5.Q4_K_M.gguf',
-        'size':4400,
-        'developer':True,
-        'description':'Openchat 3.5',
-        'model_url':'https://huggingface.co/TheBloke/openchat_3.5-GGUF/resolve/main/openchat_3.5.Q4_K_M.gguf',
-    },
-    'Programming':{'model':'stable-code-3b-Q5_K_M.gguf',
-        'size':2000,
-        'developer':True,
-        'description':'A model designed around writing programming code.',
-        'model_url':'https://huggingface.co/stabilityai/stable-code-3b/resolve/main/stable-code-3b-Q5_K_M.gguf'
-    },
-    'Sauerkraut':{'model':'sauerkrautlm-3b-v1.Q4_0.gguf',
-        'size':2000,
-        'developer':True,
-        'description':'A German language model.',
-        'model_url':'https://huggingface.co/TheBloke/SauerkrautLM-3B-v1-GGUF/resolve/main/sauerkrautlm-3b-v1.Q4_0.gguf'
-    },
-    'Geitje':{'model':'geitje-7b-chat.Q4_K_M.gguf',
-        'size':4300,
-        'developer':True,
-        'description':'A Dutch language model.',
-        'model_url': 'https://huggingface.co/TheBloke/GEITje-7B-chat-GGUF/resolve/main/geitje-7b-chat.Q4_K_M.gguf'
-    },
-    'Bio Mistral':{'model':'ggml-model-Q3_K_M.gguf',
-        'size':3900,
-        'developer':True,
-        'description':'A model optimized with medical data. It should speak for itself that this does not replace talking to a real doctor!',
-        'model_url':'https://huggingface.co/BioMistral/BioMistral-7B-GGUF/resolve/main/ggml-model-Q3_K_M.gguf'
+        'description':'Made by Alibaba.',
+        'model_url':'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf',
+        'chat_template':CHATML_WITHOUT_THINKING
     },
     'Custom':{'model':'custom',
         'developer':False,
-        'description':'Advanced users may provide a link to a .GGUF model that supports ChatML in the addon settings, and Voco will download it. You will need to make sure there is enough available disk space and memory yourself.',
-        'model_url':'custom',
-        'protocol':'chatml',
+        'description':'Advanced users may provide a link to a .GGUF model in the addon settings, and Voco will download it. You will need to make sure there is enough available disk space and memory yourself.',
+        'model_url':'custom'
     }
 }
 
+# Used if a controller had selected a model that is no longer on the list
+DEFAULT_ASSISTANT_MODEL = 'granite-4.0-h-350m-Q8_0.gguf'
 
-# "end" is currently not used for anything
-ASSISTANT_PROTOCOLS = {
-    "basic":{
-        "user_name":"Researcher",
-        "assistant_name":"Digital Athena",
-        "system_prompt":"The following is a conversation between a curious researcher and their helpful AI assistant called {assistant_name}. The assistant gives helpful and honest answers, and never asks questions.", # Researcher:
-        "system":"{system_prompt}\\n\\n{reverse_prompt}",
-        "user":"{user_message}",
-        "reverse_prompt":"{user_name}:",
-        "in_prefix":" ",
-        "in_suffix":"{assistant_name}:",
-        "end":""
-    },
-    "chatml":{
-        "user_name":"User",
-        "assistant_name":"Assistant",
-        "system_prompt":"<|im_start|>system \\n A conversation between a user and an LLM-based AI assistant. The assistant gives helpful and honest answers, and never asks questions. <|im_end|>\\n<|im_start|>user \\n What is the capital of France? <|im_end|> \\n <|im_start|>assistant \\n Paris is the capital of France. \\n <|im_end|>",
-        "system":"<|im_start|>system\\n{system_prompt}<|im_end|>\\n{reverse_prompt}\\n",
-        "user":"{user_message}<|im_end|>",
-        "reverse_prompt":"<|im_start|>user",
-        "in_prefix":" \\n",
-        "in_suffix":"<|im_start|>assistant\\n",
-        "end":"<|im_end|>"
-    },
-    "phi":{
-        "user_name":"Alice",
-        "assistant_name":"Bob",
-        "system_prompt":"The following is a conversation between a curious researcher called Alice and their helpful AI assistant called {assistant_name}, which is a large language model trained on the sum of human knowledge. \\n\\nAlice: What is the capital of Germany?\nBob: Berlin is the capital of Germany.\nAlice:",
-        "system":"{system_prompt}\\n\\n{reverse_prompt}",
-        "user":"{user_message}\\n",
-        "reverse_prompt":"{user_name}:",
-        "in_prefix":" ",
-        "in_suffix":"{assistant_name}:",
-        "end":""
-    },
-}
+# Models that Voco used to offer. If they were downloaded, then the files are deleted.
+OLD_ASSISTANT_MODELS = [
+    'TinyMistral-248M-SFT-v4.Q4_K_M.gguf',
+    'ggml-model-i2_s.gguf',
+    'h2o-danube3-500m-chat.Q4_0.gguf',
+    'TinyLlama-1.1B-Chat-v1.0.Q2_K.gguf',
+    'tinyllama-1.1b-1t-openorca.Q4_K_M.gguf',
+    'ent_val_personal_4bit_gguf-unsloth.Q4_K_M.gguf',
+    'rocket-3b.Q5_K_M.gguf',
+    'phi-2.Q4_K_S.gguf',
+    'dolphin-2_6-phi-2.Q4_K_M.gguf',
+    'mistral-7b-instruct-v0.1.Q4_K_M.gguf',
+    'openhermes-2.5-mistral-7b.Q4_K_M.gguf',
+    'capybarahermes-2.5-mistral-7b.Q4_K_M.gguf',
+    'openchat_3.5.Q4_K_M.gguf',
+    'stable-code-3b-Q5_K_M.gguf',
+    'sauerkrautlm-3b-v1.Q4_0.gguf',
+    'geitje-7b-chat.Q4_K_M.gguf',
+    'ggml-model-Q3_K_M.gguf',
+]

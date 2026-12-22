@@ -25,7 +25,7 @@ import threading
 from gateway_addon import Adapter
 
 from . import llm_models
-from .util import run_command, get_pipewire_audio_controls, get_audio_controls, avahi_detect_gateways, generate_random_string, randomWord, randomPassword, generate_matrix_device_id
+from .util import run_command, cpu_has_feature, get_pipewire_audio_controls, get_audio_controls, avahi_detect_gateways, generate_random_string, randomWord, randomPassword, generate_matrix_device_id
 
 from .voco_device import VocoDevice
 from .voco_notifier import VocoNotifier
@@ -36,6 +36,7 @@ from .audio import AudioMixin
 from .countdown import CountdownMixin
 from .curtains import CurtainsMixin
 from .hotword_claim import HotwordClaimMixin
+from .early_end import EarlyEndMixin
 from .echo_filter import EchoFilterMixin
 from .speech import SpeechMixin
 from .phonon import PhononMixin
@@ -57,7 +58,7 @@ from .signal_chat import SignalMixin
 from .matrix import MatrixMixin
 
 
-class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionMixin, SnipsMixin, WakewordMixin, ClockMixin, CountdownMixin, GatewayApiMixin, LocalMqttMixin, NetworkMqttMixin, ControllersMixin, HotwordClaimMixin, EchoFilterMixin, IntentRouterMixin, ThingScannerMixin, CurtainsMixin, LlmServersMixin, SpeechToTextMixin, AssistantMixin, SignalMixin, MatrixMixin, Adapter):
+class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionMixin, SnipsMixin, WakewordMixin, ClockMixin, CountdownMixin, GatewayApiMixin, LocalMqttMixin, NetworkMqttMixin, ControllersMixin, HotwordClaimMixin, EarlyEndMixin, EchoFilterMixin, IntentRouterMixin, ThingScannerMixin, CurtainsMixin, LlmServersMixin, SpeechToTextMixin, AssistantMixin, SignalMixin, MatrixMixin, Adapter):
     """Adapter for Voice Control"""
 
 
@@ -259,6 +260,8 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         self.llm_stt_port = 8046
         self.llm_stt_threads = 3
         self.llm_stt_process = None
+        self.llm_stt_running_model = None # path of the model that the process has loaded
+        self.llm_models_update_counter = 0
         self.llm_stt_started = False
         self.s = None # holds the thread that manages the STT and Assistant processes
 
@@ -275,28 +278,27 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         self.llm_assistant_continue_conversations = True
         self.llm_assistant_do_not_break_up_sentences = False
         self.llm_assistant_continue_conversation = 0
-        self.llm_assistant_binary_name = 'llama-cli64'
-        self.llm_assistant_bitnet_binary_name = 'llama-bitnet-cli'
+        self.llm_assistant_binary_name = 'llama-completion64' # llama.cpp
+        self.llm_assistant_fast_binary_name = 'llama-completion64-dotprod' # uses instructions that the processor of the Raspberry Pi 5 has
         self.llm_assistant_countdown = 0
         self.llm_assistant_minimal_memory = 600 # was 1100
         self.llm_assistant_not_enough_memory = False
         self.llm_assistant_possible = False
         self.llm_assistant_started = False
-        self.last_time_llm_assistant_reset = 0
         self.llm_assistant_process = None
+        self.llm_assistant_running_model = None # path of the model that the process has loaded
         self.llm_assistant_threads = 2
         self.assistant_loop_counter = self.llm_servers_watchdog_interval - 10
         self.llm_assistant_response_count = 0
         self.last_assistant_output_change_time = 0
         self.llm_assistant_conversation_seconds_threshold = 30 # If another intent comes it with X seconds after the previous assistant interaction, take it as a strong hint that this is a dialogue to be continued.
         self.got_assistant_output = False # only briefly becomes true while the assistant is outputting text
-        self.llm_assistant_do_not_split_on_comma = True
-        self.llm_assistant_maximum_no_new_output_duration = 3 # Sometimes an assistant doesn't render the "Researcher:" response. As a fall-back, if the assistant goes quiet for over a second, assume it's done talking.
+        self.llm_assistant_maximum_no_new_output_duration = 3 # As a fall-back, if the assistant goes quiet for this many seconds, assume it's done talking.
         self.info_to_show = '' # text that will be shown in a big overlay in the UI
         self.llm_assistant_reset_delay = 90 # how many seconds after the user has stopped chatting with the assistant should it fully reset itself
-        self.llm_assistant_words_to_generate = 512 # -n
-        self.llm_assistant_context_size = 512
-        self.llm_assistant_temperature = 0 # use 0.7 for more unpredictable/creative output
+        self.llm_assistant_words_to_generate = 300 # The longest possible answer
+        self.llm_assistant_context_size = 2048 # How much of the conversation the assistant can remember
+        self.llm_assistant_temperature = 0.1 # use 0.7 for more unpredictable/creative output
 
         self.llm_assistant_first_words_to_avoid = ['disable','stop','enable','start','create','set']
         self.llm_assistant_last_words_to_avoid = ['light','lights','off','on']
@@ -418,6 +420,7 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         self.currently_scanning_for_missing_mqtt_server = False # satellites can brute-force search for the main server if that server has suddenly gotten a new IP address.
         self.satellite_should_act_on_intent = True # Usually only the main server handles the parsing of intents, to avoid weird doubling or actions.
         self.connected_satellites = {}
+        self.prepare_early_end()
         self.prepare_hotword_claim() # decides which controller handles a request
         self.prepare_connection() # keeps a satellite connected to its main controller
         self.prepare_echo_filter() # avoids doing things twice if multiple controllers hear the same command
@@ -536,7 +539,8 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         self.llm_assistant_addon_dir_path = os.path.join(self.addon_dir_path,'llm','assistant')
         self.llm_assistant_data_dir_path = os.path.join(self.llm_data_dir_path, 'assistant')
         self.llm_assistant_binary_path = os.path.join(self.llm_assistant_addon_dir_path,self.llm_assistant_binary_name)
-        self.llm_assistant_bitnet_binary_path = os.path.join(self.llm_assistant_addon_dir_path,self.llm_assistant_bitnet_binary_name)
+        if cpu_has_feature('asimddp'):
+            self.llm_assistant_binary_path = os.path.join(self.llm_assistant_addon_dir_path,self.llm_assistant_fast_binary_name)
         self.llm_generated_text_file_path = '/tmp/assistant_generated.txt'
         self.llm_assistant_output_file_path = '/tmp/assistant_output.txt'
 
@@ -689,7 +693,6 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
             'llm_tts_model': 'voco',
             'llm_stt_model': 'voco',
             'llm_assistant_model': 'voco',
-            'llm_assistant_protocol': 'basic',
         }
         for key, value in defaults.items():
             if key not in self.persistent_data:
@@ -709,6 +712,7 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         self.persistent_data['satellite_thing_titles'] = {}
 
         self.replace_old_voice()
+        self.replace_old_assistant()
 
         # Which of the more advanced AI models does the user want to use?
         self.llm_wakeword_enabled = str(self.persistent_data['llm_wakeword_model']) != 'voco'
@@ -738,13 +742,28 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
             print("Error, could not remove the files of the old voices: " + str(ex))
 
 
+    # The list of assistant models changes over time. Don't leave the user without an assistant if theirs is no longer on it.
+    def replace_old_assistant(self):
+        if self.persistent_data['llm_assistant_model'] not in [details['model'] for details in llm_models.ASSISTANT_MODELS.values()]:
+            print("The assistant model " + str(self.persistent_data['llm_assistant_model']) + " no longer exists. Switching to " + str(llm_models.DEFAULT_ASSISTANT_MODEL))
+            self.persistent_data['llm_assistant_model'] = llm_models.DEFAULT_ASSISTANT_MODEL
+            self.save_to_persistent_data = True
+
+        for file_name in llm_models.OLD_ASSISTANT_MODELS:
+            try:
+                model_path = os.path.join(self.llm_assistant_data_dir_path, file_name)
+                if os.path.exists(model_path):
+                    print("Deleting an old assistant model: " + str(file_name))
+                    os.remove(model_path)
+            except Exception as ex:
+                print("Error, could not remove an old assistant model: " + str(ex))
+
+
     def load_llm_models_lists(self):
         self.llm_wakeword_models = llm_models.get_wakeword_models(self.wakeword_models_dir_path, self.custom_wakeword_model_path)
         self.llm_tts_models = copy.deepcopy(llm_models.TTS_MODELS)
         self.llm_stt_models = copy.deepcopy(llm_models.STT_MODELS)
         self.llm_assistant_models = copy.deepcopy(llm_models.ASSISTANT_MODELS)
-
-        self.llm_assistant_protocols = llm_models.ASSISTANT_PROTOCOLS
 
         if os.path.exists(self.custom_wakeword_model_path):
             self.llm_wakeword_models['Custom']['downloaded'] = True
@@ -756,6 +775,7 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
             'assistant': {'list':self.llm_assistant_models,'active':self.persistent_data['llm_assistant_model']}
         }
         self.update_phonon_details()
+        self.update_assistant_details()
 
 
     # Figure out how powerful this controller is
@@ -776,7 +796,7 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         self.fastest_controller_score = 0
 
         if self.controller_pi_version > 4 and self.total_memory > 5000:
-            self.llm_assistant_words_to_generate = 1024
+            self.llm_assistant_words_to_generate = 500
 
         self.free_disk_space = int(shutil.disk_usage(self.llm_tts_dir_path).free / 1000000) # in MB
 

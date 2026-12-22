@@ -670,12 +670,12 @@ class NetworkMqttMixin:
                             print(" - self.llm_assistant_started: " + str(self.llm_assistant_started))
                         if self.llm_assistant_started and self.llm_assistant_process != None and voice_message != None and len(voice_message) > 1:
                             if self.DEBUG:
-                                print("/do_assistant: calling really_ask_ai_assistant.  voice_message: " + str(voice_message))
-                            self.really_ask_ai_assistant(voice_message,intent=payload)
+                                print("/do_assistant: asking the assistant.  voice_message: " + str(voice_message))
+                            self.start_asking_ai_assistant(voice_message,payload)
                         else:
                             if self.DEBUG:
                                 print("incoming MQTT message to /do_assistant, but cannot handle it")
-                                self.speak("Debug. The assistant cannot be used",intent=payload)
+                            self.speak("Sorry, the assistant is not running. ",intent=payload)
                     else:
                         if self.DEBUG:
                             print("incoming MQTT message to /do_assistant has invalid payload: " + str(payload))

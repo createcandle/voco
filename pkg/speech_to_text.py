@@ -309,6 +309,8 @@ class SpeechToTextMixin:
                         print("stt_result was empty string. Aborting.")
                         self.speak("debug, I heard nothing",intent=intent)
                     self.send_pairing_prompt( "AI heard nothing")
+                    if self.persistent_data['feedback_sounds']:
+                        self.play_sound(self.end_of_input_sound)
                     return
 
                 stt_output = clean_up_stt_result(stt_output)
@@ -374,13 +376,10 @@ class SpeechToTextMixin:
             self.try_again_via_assistant = False
 
 
-    def start_llm_stt_server(self):
-        if self.DEBUG:
-            print("in start_llm_stt_server")
-
+    def stop_llm_stt_server(self):
         if self.llm_stt_process != None and self.llm_stt_process.poll() == None:
             if self.DEBUG:
-                print(" - llm_stt_server seems to already be running! Killing subprocess first")
+                print("stopping the STT server")
             self.llm_stt_process.kill()
             time.sleep(0.1)
             if self.llm_stt_process.poll() == None:
@@ -393,7 +392,15 @@ class SpeechToTextMixin:
                     print(" - WARNING, resorting to pkill to stop llm_stt subprocess")
                 os.system('pkill -f ' + str(self.llm_stt_binary_path))
 
+        self.llm_stt_process = None
         self.llm_stt_started = False
+
+
+    def start_llm_stt_server(self):
+        if self.DEBUG:
+            print("in start_llm_stt_server")
+
+        self.stop_llm_stt_server() # in case it is already running
         #/home/pi/.webthings/addons/voco/llm/stt/server -m /home/pi/.webthings/data/voco/llm/stt/ggml-base.en.bin -t 3  --host 0.0.0.0 --port 8046 --public /home/pi/.webthings/data/voco/recording/
 
         if str(self.persistent_data['llm_stt_model']) == 'voco':
@@ -435,6 +442,7 @@ class SpeechToTextMixin:
 
                 self.llm_stt_process = subprocess.Popen(stt_command, env=my_env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 time.sleep(.1)
+                self.llm_stt_running_model = str(stt_model_path)
                 if self.llm_stt_process.poll() == None:
                     self.llm_stt_started = True
                     if self.DEBUG:

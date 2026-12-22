@@ -142,6 +142,7 @@ class LocalMqttMixin:
             print("+")
 
         if msg.topic == 'hermes/asr/textCaptured':
+            self.check_early_end(payload)
             if self.DEBUG:
                 print("second client: received message to hermes/asr/textCaptured")
                 print("- textCaptured payload: " + str(payload))
@@ -243,7 +244,7 @@ class LocalMqttMixin:
                     print("intentNotRecognized: self.current_snips_session_id: " + str(self.current_snips_session_id))
 
                 if 'input' in payload:
-                    if (self.llm_enabled and self.llm_assistant_enabled and self.llm_assistant_started and self.persistent_data['assistant'] == True) or (self.fastest_controller_id != None and self.fastest_controller_last_ping_time > time.time() - 60):
+                    if self.find_assistant_controller() != None:
                         if self.DEBUG:
                             print("intentNotRecognized: an assistant is available, so will attempt that with message: " + str(payload['input']))
                         self.ask_ai_assistant(payload['input'],intent=intent_message)
@@ -253,7 +254,17 @@ class LocalMqttMixin:
                     print("\nNOTE: intentNotRecognized: this may be an opportunity to send the text to the assistant.")
                     print("- payload: " + str(payload))
 
-                if 'input' in payload and self.is_yielded_session(payload) == False: # and 'unknownword' in payload['input']:
+                if 'input' not in payload or self.is_yielded_session(payload) or self.is_early_session(payload):
+                    pass
+
+                elif self.advanced_stt_is_available() == False:
+                    # Text commands are already handled above
+                    site_id = payload.get('siteId') or self.persistent_data['site_id']
+                    if self.persistent_data['listening'] and site_id == self.persistent_data['site_id']:
+                        if self.explain_missing_stt(str(payload['input']), {'siteId':site_id,'origin':'voice'}):
+                            self.intent_received = True # avoids playing the "didn't hear anything" sound
+
+                else:
                     if self.DEBUG:
                         print("intentNotRecognized: will try_llm_stt")
 
@@ -262,7 +273,15 @@ class LocalMqttMixin:
                     else:
                         self.try_again_via_stt = True
 
-                    self.try_llm_stt(payload)
+                    # Snips doesn't mention the site here. Without it Voco would not say "One moment".
+                    request = dict(payload)
+                    request['siteId'] = payload.get('siteId') or self.persistent_data['site_id']
+                    if request['siteId'] == self.persistent_data['site_id'] and self.persistent_data['listening'] and len(str(payload['input']).split()) > 1:
+                        request['origin'] = 'voice'
+                        self.intent_received = True # avoids playing the "didn't hear anything" sound
+                        self.try_llm_stt(request)
+                    else:
+                        self.try_llm_stt(payload)
 
         elif msg.topic.startswith('hermes/intent'):
             try:
@@ -282,6 +301,10 @@ class LocalMqttMixin:
                 if self.is_yielded_session(intent_message):
                     if self.DEBUG:
                         print("ignoring this intent, as another controller is handling the request")
+                    self.intent_received = True
+                    return
+
+                if self.is_early_session(intent_message):
                     self.intent_received = True
                     return
 
@@ -405,8 +428,10 @@ class LocalMqttMixin:
                     if self.DEBUG:
                         print(" - toggleOff: set current_snips_session_id to: " + str(self.current_snips_session_id))
 
-                    if payload.get('siteId') == self.persistent_data['site_id'] and self.check_yield_session(payload['sessionId']):
-                        return
+                    if payload.get('siteId') == self.persistent_data['site_id']:
+                        self.listening_start_time = time.monotonic()
+                        if self.check_yield_session(payload['sessionId']):
+                            return
 
                 if self.persistent_data['listening'] == True:
 
@@ -518,6 +543,7 @@ class LocalMqttMixin:
                                 print("toggleOn: Warning: siteId in payload, but it was None?")
 
                 self.intent_received = False # Used to create a 'no voice input received' sound effect if no intent was heard.
+                self.listen_again(payload)
 
                 # TODO: To support satellites it might be necessary to 'throw the voice' via the Snips audio server:
         elif msg.topic.startswith('hermes/hotword/'): # + self.persistent_data['site_id']):
@@ -535,6 +561,7 @@ class LocalMqttMixin:
 
                             if payload['siteId'].endswith(self.persistent_data['site_id']):
                                 self.llm_assistant_countdown = 0
+                                self.expect_command()
 
                                 if self.claim_hotword() == False:
                                     if self.DEBUG:

@@ -29,6 +29,7 @@
 			this.llm_enabled = true;
 
 			this.previous_llm_folder_size = 0;
+			this.llm_models_update_counter = null;
 
 			this.llm_wakeword_model = 'hey_candle';
 			this.llm_wakeword_started = false;
@@ -715,6 +716,15 @@
 
 			this.view.querySelector('#extension-voco-tab-button-ai').addEventListener('click', () => {
 				this.update_ai_data();
+			});
+
+			// The status icons at the top of the AI tab, and the link in the assistant section, scroll to their settings.
+			// The link itself is not followed, so the gateway's page navigation is left alone.
+			this.view.querySelectorAll('#extension-voco-main-llm-tts-running-panel > a, #extension-voco-main-assistant-needs-stt-warning a').forEach((link) => {
+				link.addEventListener('click', (event) => {
+					event.preventDefault();
+					this.view.querySelector(link.getAttribute('href'))?.scrollIntoView({'behavior':'smooth', 'block':'start'});
+				});
 			});
 
 			/*
@@ -1878,6 +1888,14 @@
 				}
 			}
 
+			// Refresh the lists of models after a download
+			if(typeof body.llm_models_update_counter == 'number'){
+				if(this.llm_models_update_counter != null && this.llm_models_update_counter != body.llm_models_update_counter){
+					this.update_ai_data();
+				}
+				this.llm_models_update_counter = body.llm_models_update_counter;
+			}
+
 			if(typeof body.llm_not_enough_disk_space != 'undefined'){
 				const low_disk_el = this.view.querySelector('#extension-voco-main-low-disk-space-warning');
 				if(low_disk_el){
@@ -2596,19 +2614,13 @@
 
 
 				if(typeof body.llm_tts_not_enough_memory != 'undefined'){
-					if(body.llm_tts_not_enough_memory){
-						this.view.querySelector('#extension-voco-main-llm-tts-error').textContent = 'Not enough memory';
-					}
+					this.view.querySelector('#extension-voco-main-llm-tts-error').textContent = body.llm_tts_not_enough_memory ? 'Not enough memory' : '';
 				}
 				if(typeof body.llm_stt_not_enough_memory != 'undefined'){
-					if(body.llm_stt_not_enough_memory){
-						this.view.querySelector('#extension-voco-main-llm-stt-error').textContent = 'Not enough memory';
-					}
+					this.view.querySelector('#extension-voco-main-llm-stt-error').textContent = body.llm_stt_not_enough_memory ? 'Not enough memory' : '';
 				}
 				if(typeof body.llm_assistant_not_enough_memory != 'undefined'){
-					if(body.llm_assistant_not_enough_memory){
-						this.view.querySelector('#extension-voco-main-llm-assistant-error').textContent = 'Not enough memory';
-					}
+					this.view.querySelector('#extension-voco-main-llm-assistant-error').textContent = body.llm_assistant_not_enough_memory ? 'Not enough memory' : '';
 				}
 
 				if(typeof body['controller_pi_version'] != 'undefined'){
@@ -2681,7 +2693,13 @@
 					if(llm_options_list_el){
 						llm_options_list_el.innerHTML = '';
 						var counter = 0;
-						for (const [llm_name, llm_details] of Object.entries(llm_models[llm_type]['list'])) {
+						let llm_list = Object.entries(llm_models[llm_type]['list']);
+						if(llm_type == 'assistant'){
+							// Order the assistants by the memory they need, with Basic at the top and Custom at the bottom
+							const memory_order = ([name, details]) => name == 'Custom' ? Infinity : (details.memory || 0);
+							llm_list.sort((a, b) => memory_order(a) < memory_order(b) ? -1 : (memory_order(a) > memory_order(b) ? 1 : 0));
+						}
+						for (const [llm_name, llm_details] of llm_list) {
 	  						if(this.debug){
 								console.log(`\nname & details:\n${llm_name}: ${llm_details}`);
 							}
