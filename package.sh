@@ -103,20 +103,6 @@ fi
 echo "removing old files"
 rm -rf *.tgz *.shasum package SHA256SUMS lib
 
-# Remove the injections
-if [ -d "snips/work/injections" ]
-then
-    echo "removing injections folder"
-    rm -rf snips/work/injections
-fi
-
-# Make sure files exist and are initially empty
-if [ -e snips/response.wav ]
-then
-    rm -f snips/response.wav
-fi
-
-
 # Prep new package
 echo "creating package"
 #rm -rf lib
@@ -176,43 +162,10 @@ pip install -U pip setuptools wheel --break-system-packages
 #/usr/bin/python"${PYTHON_VERSION}" -m pip install -r requirements.txt -t lib --no-cache-dir --prefix "" --default-timeout=180 --upgrade
 #python3 -m pip install -r requirements.txt -t lib --no-cache-dir --prefix "" --default-timeout=180 --upgrade
 
-if dpkg --print-architecture | grep -q 'armhf'; then
-  echo "on 32 bit architecture, so skipping some AI python modules"
+echo ""
+echo "Installing requirements"
+python3 -m pip install -r requirements.txt -t lib --no-cache-dir --prefix ""
 
-  python3 -m pip install -r requirements32.txt -t lib --no-cache-dir --prefix "" --break-system-packages
-  
-else
-
-  #echo ""
-  #echo "Adding some Python AI modules (for OpenWakeWord)"
-  #python3 -m pip install onnxruntime openwakeword -t lib --no-cache-dir --prefix "" --default-timeout=180 --upgrade
-
-  #echo "Installing spacy & co"
-  #python3 -m pip install transformers -t lib --no-cache-dir --prefix ""
-  #python3 -m pip install blis -t lib --no-cache-dir --prefix ""
-  #python3 -m pip install thinc==8.3.10  -t lib --no-cache-dir --prefix "" --upgrade
-  #python3 -m pip install curated-tokenizers -t lib --no-cache-dir --prefix ""
-  #python3 -m pip install spacy -t lib --no-cache-dir --prefix ""
-  #python3 -m pip install spacy-curated-transformers -t lib --no-cache-dir --prefix ""
-
-  echo ""
-  echo ""
-  echo "Installing requirements"
-  python3 -m pip install -r requirements.txt -t lib --no-cache-dir --prefix ""
-  
-  echo ""
-  echo ""
-  #echo "Installing misaki"
-  #python3 -m pip install misaki@git+https://github.com/createcandle/misaki -t lib --no-cache-dir --prefix ""
-
-  echo ""
-  echo ""
-  #echo "Installing KittenTTS"
-  #python3 -m pip install KittenTTS@git+https://github.com/createcandle/KittenTTS -t lib --no-cache-dir --prefix ""
-    
-fi
-
-rm -rf ./lib/nvidia
 
 
 echo "size of base folder:"
@@ -267,16 +220,15 @@ fi
 
 
 # Put package together
-cp -r lib pkg LICENSE manifest.json *.py README.md snips snips64 signal tts tts64 llm models sounds audio css js images views package/
+cp -r lib pkg LICENSE manifest.json main.py README.md snips64 signal tts64 llm models sounds audio css js images views package/
+rm -rf package/llm/tts # the old Piper voice engine is no longer used
 find package -type f -name '*.pyc' -delete
 find package -type f -name '._*' -delete
 find package -type d -empty -delete
 
 # set executable permissions
-chmod +x package/tts/nanotts
 chmod +x package/tts64/nanotts64
-chmod +x package/tts/speak.sh
-chmod +x package/snips/snips-*
+chmod +x package/tts64/speak.sh
 chmod +x package/snips64/snips*64
 chmod +x package/llm/assistant/*
 

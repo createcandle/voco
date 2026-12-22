@@ -1,252 +1,258 @@
-"""Voco AI wakeword for Candle Controller."""
+"""Optional AI wakeword detection through openWakeWord."""
+
 
 import os
-#from os import path
-import sys
-
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
-if os.path.exists('/usr/lib/aarch64-linux-gnu'):
-    sys.path.append('/usr/lib/aarch64-linux-gnu')
-    
- try:
-	if '/usr/lib/python3/dist-packages' in sys.path:
-    	sys.path.remove('/usr/lib/python3/dist-packages')
-except Exception as ex:
-    print("could not remove path from sys.path: " + str(ex))
-
-
-
-import threading
+import json
 import time
-import wave
-from collections import deque
-from json import dumps
+import threading
 
 
-
-import pyaudio
-import numpy as np
-import openwakeword
-model = openwakeword.Model(
-    wakeword_models=["/home/pi/.webthings/addons/voco/llm/wakeword/hey_candle.tflite"],  # can also leave this argument empty to load all of the included pre-trained models
-)
+class WakewordMixin:
+    """Optional AI wakeword detection through openWakeWord."""
 
 
+    def start_wakeword_thread(self):
+        if self.DEBUG:
+            print("in start_wakeword_thread")
+
+        # For now the openWakeWord system is disabled, and Snips handles the hotword detection
+        if self.use_open_wakeword == False:
+            if self.DEBUG:
+                print("start_wakeword_thread: use_open_wakeword is False, aborting")
+            return
+
+        if self.llm_wakeword_started:
+            if self.DEBUG:
+                print("wakeword thread is already running. Attempting to stop it first.")
+            self.restart_wakeword = True
+            time.sleep(1)
+
+        if self.llm_wakeword_started:
+           if self.DEBUG:
+               print("\nERROR, wakeword was still running after having been given time to stop")
+
+        self.wakeword_thread = None
+        self.wakeword_thread = threading.Thread(target=self.run_wakeword) #, args=(self.voice_messages_queue,))
+        self.wakeword_thread.daemon = True
+        self.wakeword_thread.start()
 
 
-# https://github.com/dscripka/openWakeWord/blob/main/examples/detect_from_microphone.py#L47
+    # actual wakeword thread
+    def run_wakeword(self):
+        if self.DEBUG:
+            print("in run_wakeword")
 
-# Get microphone stream
-FORMAT = pyaudio.paInt16
-CHANNELS = 1
-RATE = 16000
-CHUNK = 1280
-py_audio = pyaudio.PyAudio()
-
-info = py_audio.get_host_api_info_by_index(0)
-numdevices = info.get('deviceCount')
-#for each audio device, determine if is an input or an output and add it to the appropriate list and dictionary
-for i in range (0,numdevices):
-        if py_audio.get_device_info_by_host_api_device_index(0,i).get('maxInputChannels')>0:
-                print "Input Device id ", i, " - ", py_audio.get_device_info_by_host_api_device_index(0,i).get('name')
-
-        if py_audio.get_device_info_by_host_api_device_index(0,i).get('maxOutputChannels')>0:
-                print "Output Device id ", i, " - ", py_audio.get_device_info_by_host_api_device_index(0,i).get('name')
-
-devinfo = py_audio.get_device_info_by_index(1)
-print "Selected device is ",devinfo.get('name')
-if py_audio.is_format_supported(44100.0,  # Sample rate
-                         input_device=devinfo["index"],
-                         input_channels=devinfo['maxInputChannels'],
-                         input_format=pyaudio.paInt16):
-    print 'Yay!'
-#py_audio..terminate()
-
-
-mic_stream = py_audio.open(format=FORMAT, channels=CHANNELS, rate=RATE, input=True, frames_per_buffer=CHUNK)
-
-# Load pre-trained openwakeword models
-owwModel = Model(wakeword_models=[hey_candle_wakeword_model_path], inference_framework="tflite") # alternative is "onnx"
-
-n_models = len(owwModel.models.keys())
-
-# Run capture loop continuosly, checking for wakewords
-if __name__ == "__main__":
-    # Generate output string header
-    print("\n\n")
-    print("#"*100)
-    print("Listening for wakewords...")
-    print("#"*100)
-    print("\n"*(n_models*3))
-
-    while True:
-        # Get audio
-        audio = np.frombuffer(mic_stream.read(CHUNK), dtype=np.int16)
-
-        # Feed to openWakeWord model
-        prediction = owwModel.predict(audio)
-
-        # Column titles
-        n_spaces = 16
-        output_string_header = """
-            Model Name         | Score | Wakeword Status
-            --------------------------------------
-            """
-
-        for mdl in owwModel.prediction_buffer.keys():
-            # Add scores in formatted table
-            scores = list(owwModel.prediction_buffer[mdl])
-            curr_score = format(scores[-1], '.20f').replace("-", "")
-
-            output_string_header += f"""{mdl}{" "*(n_spaces - len(mdl))}   | {curr_score[0:5]} | {"--"+" "*20 if scores[-1] <= 0.5 else "Wakeword Detected!"}
-            """
-
-        # Print results table
-        print("\033[F"*(4*n_models+1))
-        print(output_string_header, "                             ", end='\r')
-
-
-
-
-class RhasspyUdpAudio(threading.Thread):
-    """Get audio from UDP stream and add to wake word detection queue."""
-
-    def __init__(self, roomname, port, queue):
-        threading.Thread.__init__(self)
-        self.roomname = roomname
-        self.port = port
-        self.queue = queue
-        self.buffer = []
-        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self.sock.bind(("", port))
-
-    def run(self):
-        """Thread to receive UDP audio and add to processing queue."""
-        print(f"Listening for {self.roomname} audio on UDP port {self.port}")
-        while True:
-            data, addr = self.sock.recvfrom(RHASSPY_BYTES)
-            audio = wave.open(io.BytesIO(data))
-            frames = audio.readframes(RHASSPY_FRAMES)
-            self.buffer.extend(np.frombuffer(frames, dtype=np.int16))
-            if len(self.buffer) > OWW_FRAMES:
-                self.queue.put(
-                    (
-                        self.roomname,
-                        time.time(),
-                        np.asarray(self.buffer[:OWW_FRAMES], dtype=np.int16),
-                    )
-                )
-                self.buffer = self.buffer[OWW_FRAMES:]
-
-
-
-    
-class Prediction(threading.Thread):
-    """Process wake word detection queue and publishing MQTT message when a wake word is detected."""
-
-    def __init__(self, queue):
-        threading.Thread.__init__(self)
-        self.queue = queue
-        self.filters = {}
-        self.mqtt = paho.mqtt.client.Client()
-        self.mqtt.username_pw_set(
-            config["mqtt"]["username"], config["mqtt"]["password"]
-        )
-        self.mqtt.connect(config["mqtt"]["broker"], config["mqtt"]["port"], 60)
-        self.mqtt.loop_start()
-        print("MQTT: Connected to broker")
-
-        self.oww = Model(
-            # wakeword_model_names=["hey_mycroft", "dog"],
-            vad_threshold=config["oww"]["vad_threshold"],
-            enable_speex_noise_suppression=config["oww"][
-                "enable_speex_noise_suppression"
-            ],
-        )
-
-    def run(self):
-        """
-        Wake word detection thread.
-
-        Detect and filter all wake-words, but only publish to MQTT if wake-word model name is listed
-        in config.yaml.
-        """
-        while True:
-            roomname, timestamp, audio = self.queue.get()
-            prediction = self.oww.predict(audio)
-            for wakeword in prediction.keys():
-                confidence = prediction[wakeword]
-                if (
-                    self.__filter(wakeword, confidence)
-                    and wakeword in config["oww"]["model_names"]
-                ):
-                    self.__publish(wakeword, roomname)
-
-    def __filter(self, wakeword, confidence):
-        """
-        Filter so that a wakeword is only triggered once per utterance.
-
-        When simple moving average (of length `activation_samples`) crosses the `activation_threshold`
-        for the first time, then trigger Rhasspy. Only "re-arm" the wakeword when the moving average
-        drops below the `deactivation_threshold`.
-        """
         try:
-            self.filters[wakeword]["samples"].append(confidence)
-        except KeyError:
-            self.filters[wakeword] = {
-                "samples": deque(
-                    [confidence], maxlen=config["oww"]["activation_samples"]
-                ),
-                "active": False,
-            }
-        moving_average = np.average(self.filters[wakeword]["samples"])
-        activated = False
-        if (
-            not self.filters[wakeword]["active"]
-            and moving_average >= config["oww"]["activation_threshold"]
-        ):
-            self.filters[wakeword]["active"] = True
-            activated = True
-        elif (
-            self.filters[wakeword]["active"]
-            and moving_average < config["oww"]["deactivation_threshold"]
-        ):
-            self.filters[wakeword]["active"] = False
-        if moving_average > 0.1:
-            print(f"{wakeword:<16} {activated!s:<8} {self.filters[wakeword]}")
-        return activated
+            # These are only imported if they are really needed
+            import pyaudio
+            import numpy as np
+            from openwakeword.model import Model
 
-    def __publish(self, wakeword, roomname):
-        """Publish wake word message to Rhasspy Hermes/MQTT."""
+            # Get microphone stream
+            FORMAT = pyaudio.paInt16
+            CHANNELS = 1
+            RATE = 16000
+            CHUNK = 4096
+            py_audio = pyaudio.PyAudio()
+
+            self.microphone_useful_sample_rate = 0
+            spotted_microphone = -1
+            spotted_microphone_device = -1
+            for x in range(py_audio.get_host_api_count(),-1,-1):
+                if self.DEBUG:
+                    print("\n\nrun_wakeword: checking audio hardware nr: " + str(x))
+
+                try:
+                    info = py_audio.get_host_api_info_by_index(x)
+                    if self.DEBUG:
+                        print("run_wakeword: info of device at index x: " + str(info))
+                    numdevices = info.get('deviceCount')
+                    if self.DEBUG:
+                        if numdevices == 0:
+                            print("run_wakeword: WARNING, numdevices was 0.")
+                    #for each audio device, determine if is an input or an output and add it to the appropriate list and dictionary
+                    for i in range (0,numdevices):
+                        devinfo = py_audio.get_device_info_by_host_api_device_index(x,i)
+
+                        if devinfo.get('maxInputChannels')>0:
+                            if self.DEBUG:
+                                print("\n\nRUN_WAKEWORD: PY_AUDIO SPOTTED A MICROPHONE\n")
+                                print("---------------------------------------")
+                                print(str(json.dumps(devinfo,indent=4)))
+
+                                print("run_wakeword: Device name:", devinfo.get('name'))
+                                print("---------------------------------------")
+
+                            if devinfo.get('defaultSampleRate') == 16000.0 or devinfo.get('defaultSampleRate') == 48000.0:
+                                self.microphone_useful_sample_rate = devinfo.get('defaultSampleRate')
+                                spotted_microphone = x
+                                spotted_microphone_device = i
+
+                                # TODO: would it be useful to set the detault input device?
+
+                                if self.DEBUG:
+                                    print("\n\nRUN_WAKEWORD: FOUND USEABLE MICROPHONE\n\n")
+                                break
+
+                except Exception as ex:
+                    if self.DEBUG:
+                        print('Error in pyAudio scan at hardware #: ' + str(x) + ', error: ' + str(ex))
+
+                if spotted_microphone != -1:
+                    break
+
+            if spotted_microphone != -1 and spotted_microphone_device != -1:
+                if self.microphone_useful_sample_rate:
+                    try:
+                        if self.DEBUG:
+                            print("\n\n[OK]\nWAKEWORD: FOUND GOOD MICROPHONE")
+                            print(" - host api    : " + str(spotted_microphone))
+                            print(" - device id   : " + str(spotted_microphone_device))
+                            print(" - default rate: " + str(self.microphone_useful_sample_rate))
+                            print(" - model       : " + str(self.persistent_data['llm_wakeword_model']))
+
+                        # So strange: how to you set/select the host api?
+                        optimal_rate = False
+
+                        if self.microphone_useful_sample_rate == RATE:
+                            if self.DEBUG:
+                                print("microphone's default sample rate is already the optimal sample rate: " + str(RATE))
+
+                        try:
+                            mic_stream = py_audio.open(format=FORMAT, input_device_index=spotted_microphone_device ,channels=CHANNELS, rate=RATE, input=True, frames_per_buffer=CHUNK)
+                            optimal_rate = True
+                        except Exception as ex:
+                            if self.DEBUG:
+                                print("wakeword: forcing 16000 sample rate failed: " + str(ex))
+                            mic_stream = py_audio.open(format=FORMAT, input_device_index=spotted_microphone_device ,channels=CHANNELS, rate=int(self.microphone_useful_sample_rate), input=True, frames_per_buffer=CHUNK)
+                            optimal_rate = False
+
+                        if self.DEBUG:
+                            print("wakeword: got optimal sample rate?: " + str(optimal_rate))
+
+                        wakeword_model_path = os.path.join(self.wakeword_models_dir_path, str(self.persistent_data['llm_wakeword_model']))
+                        if str(self.persistent_data['llm_wakeword_model']).startswith('custom'):
+                            wakeword_model_path = self.custom_wakeword_model_path
+                        if not wakeword_model_path.endswith('.tflite'):
+                            wakeword_model_path += '.tflite'
+
+                        # Load pre-trained openwakeword models
+                        # For now "Hey Snips" is also always available as a legacy option
+                        owwModel = Model(wakeword_models=[wakeword_model_path], inference_framework="tflite") # alternative is "onnx" or "tflite"
+
+                        while not self.threads_must_stop.is_set() and self.restart_wakeword == False and self.persistent_data['listening'] == True:
+                            try:
+                                # Get audio
+                                audio = np.frombuffer(mic_stream.read(CHUNK, exception_on_overflow = False), dtype=np.int16)
+                                if optimal_rate == False:
+                                    k = 3
+                                    audio = audio[:-k+1:k]  # from https://stackoverflow.com/questions/56585620/how-do-i-quickly-decimate-a-numpy-array
+
+                                if self.llm_wakeword_started == False:
+                                    if self.DEBUG:
+                                        print("wakeword thread: started microphone input stream.")
+                                    self.llm_wakeword_started = True
+                                    self.intended_snips_proces_count = 6 # snips-hotword is not used
+
+                                # Feed to openWakeWord model
+                                prediction = owwModel.predict(audio)
+
+                                for mdl in owwModel.prediction_buffer.keys():
+                                    # Add scores in formatted table
+                                    scores = list(owwModel.prediction_buffer[mdl])
+
+                                    if scores[-1] > 0.1:
+                                        if self.DEBUG:
+                                            print("wake? " + str(scores[-1]))
+
+                                    if scores[-1] > self.wakeword_sensitivity:
+                                        if self.DEBUG:
+                                            print("\n\nWAKEWORD HEARD\n\n" + str(mdl) + " - " + str(scores[-1]) + " (sensitivity: " + str(self.wakeword_sensitivity) + ")\n\n")
+                                        millis = int(round(time.time() * 1000))
+
+                                        if millis > self.last_time_wakeword_detected + 2000:
+                                            self.last_time_wakeword_detected = millis
+
+                                            self.send_wakeword_detected_message(mdl,{'origin':'voice'})
+
+                                            if self.stop_talking_on_wakeword:
+                                                if self.DEBUG:
+                                                    print("wakeword: setting last_time_stop_spoken to now")
+                                                self.last_time_stop_spoken = time.time()
+
+                                        else:
+                                            if self.DEBUG:
+                                                print("wakeword thread: echo of wakeword, ignoring it")
+
+                                        continue
+                            except Exception as ex:
+                                if self.DEBUG:
+                                    print("wakeword thread: ERROR in while loop: " + str(ex))
+                                break
+
+                        if self.restart_wakeword:
+                            if self.DEBUG:
+                                print("wakeword thread: beyond while loop. self.restart_wakeword was True, setting it back to False")
+                            self.restart_wakeword = False
+
+                    except Exception as ex:
+                        if self.DEBUG:
+                            print("wakeword thread: ERROR getting audio: " + str(ex))
+
+                else:
+                    if self.DEBUG:
+                        print("\n Wakeword failed to start! Microphone found, but no useable samplerate detected")
+                    self.llm_wakeword_failed = True
+                    self.should_restart_snips = True
+
+            else:
+                if self.DEBUG:
+                    print("\n Wakeword failed to start! No useable valid microphone detected")
+                self.llm_wakeword_failed = True
+                self.should_restart_snips = True
+
+            py_audio.terminate()
+
+        except Exception as ex:
+            if self.DEBUG:
+                print("run_wakeword: general ERROR: " + str(ex))
+            self.llm_wakeword_failed = True
+
+        self.llm_wakeword_started = False
+
+        if self.DEBUG:
+            print("\nEXITING WAKEWORD THREAD\n")
+
+
+    def send_wakeword_detected_message(self, wakeword=None,custom_entities=None):
+        if wakeword == None:
+            wakeword = str(self.persistent_data['llm_wakeword_model'])
+        if self.DEBUG:
+            print("in send_wakeword_detected_message. wakeword: " + str(wakeword))
+
+        if self.llm_assistant_continue_conversation > 0:
+            self.llm_assistant_continue_conversation -= 1
+            if self.DEBUG:
+                print("self.llm_assistant_continue_conversation counter is now: " + str(self.llm_assistant_continue_conversation))
+
+        if self.recording_state != 0 and self.llm_assistant_continue_conversation == 1:
+            if self.DEBUG:
+                print("\nWARNING, Already recording audio while in a conversation. Not sending additional wakeword message\n")
+            return
+
+        millis = int(round(time.time() * 1000))
         payload = {
             "modelId": wakeword,
             "modelVersion": "",
             "modelType": "universal",
-            "currentSensitivity": config["oww"]["activation_threshold"],
-            "siteId": roomname,
+            "detectionSignalMs": millis,
+            "endSignalMs":millis,
+            "currentSensitivity": self.wakeword_sensitivity,
+            "siteId": self.persistent_data['site_id'],
             "sessionId": None,
             "sendAudioCaptured": None,
             "lang": None,
-            "customEntities": None,
+            "customEntities": custom_entities,
         }
-        self.mqtt.publish(f"hermes/hotword/{wakeword}/detected", dumps(payload))
-        print(f"MQTT: Published wakeword {wakeword}, siteId {roomname} to Rhasspy")
-        
-        
-        
-        
-def start_wakeword(adapter):
-    
-    config = load_config(args.config_file)
-    q = queue.Queue()
-    threads = []
-    for roomname, port in config["udp_ports"].items():
-        t = RhasspyUdpAudio(roomname, port, q)
-        t.daemon = True
-        t.start()
-        threads.append(t)
-    t = Prediction(q)
-    t.start()
-    threads.append(t)
-    print(f"Threads: {threads}")
-    
+        if self.mqtt_second_client != None and self.mqtt_second_connected:
+            self.mqtt_second_client.publish("hermes/hotword/" + str(self.persistent_data['llm_wakeword_model']) + "/detected", json.dumps(payload))

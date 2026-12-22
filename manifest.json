@@ -39,23 +39,21 @@
             "System audio volume": 90,
             "Sound detection": false,
             "Hey Candle": true,
-            "Mute the radio": false,
             "Satellite device control": false,
             "Disable security": false,
             "MQTT port": 1885,
             "Send chat control notifications": false,
             "Show the sentence that Voco heard": false,
-            "Custom AI voice synthesis model url": "",
             "Debugging": false
         },
         "schema": {
             "properties": {
                 "Authorization token": {
-                    "description": "Advanced. To be allowed to get information on all your devices, you have to create an 'authorization' code. It's basically a very long password. You can generate it yourself under Settings -> Developer -> Create local authorization. Any code you add here will override the code set through the interface.",
+                    "description": "Advanced, and normally not needed. Voco gets permission to control your devices automatically when you open the Candle Controller web interface. A token that you add here is used instead.",
                     "type": "string"
                 },
                 "Metric": {
-                    "description": "Check the box to use metric values instead of imperial units. For example: temperature in Celcius or Fahrenheit.",
+                    "description": "Check the box to use metric values instead of imperial units. For example: temperature in Celsius or Fahrenheit.",
                     "type": "boolean"
                 },
                 "Allow notifications when chat is disabled": {
@@ -179,10 +177,6 @@
                     "description": "When enabled, you can also say 'Hey Candle' to start a command.",
                     "type": "boolean"
                 },
-                "Mute the radio": {
-                    "description": "If you're using a bluetooth speaker, enabling this will briefly stop the radio whenever Voco needs to say something.",
-                    "type": "boolean"
-                },
                 "Satellite device control": {
                     "description": "If this is a satellite, enabling this will allow you to control things on this satellite using your voice. It's recommended to give things on satellites unique names. For example, call 'radio' something like 'kitchen radio' instead. If a thing with the same name exists on the main controller and on a satellite, a voice command will always favour controlling the satellite's thing.",
                     "type": "boolean"
@@ -203,10 +197,6 @@
                     "description": "Advanced. By default Candle uses port 1885, but you can override that here by entering a different port number.",
                     "type": "integer"
                 },
-                "Custom AI voice synthesis model url": {
-                    "description": "Advanced. Provide a URL to a custom voice synthesis model. It must be a .ommx type.",
-                    "type": "string"
-                },
                 "Debugging": {
                     "description": "Advanced. Debugging allows you to diagnose any issues with the add-on. If enabled it will result in a lot more debug data in the internal log (which can be found under settings -> developer -> view internal logs).",
                     "type": "boolean"
@@ -217,7 +207,7 @@
         }
     },
     "short_name": "Voco",
-    "version": "4.4.21",
+    "version": "4.5.0",
     "web_accessible_resources": [
         "css/*.css",
         "images/*.svg",

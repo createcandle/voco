@@ -2747,6 +2747,10 @@
 								}
 							}
 
+							if(llm_details.possible === false){
+								llm_item_el.classList.add('extension-voco-llm-not-possible');
+							}
+
 							if(typeof llm_details.minimal_pi != 'undefined'){
 								if(llm_details.minimal_pi > this.llm_controller_speed){
 									if(this.debug){
@@ -2809,7 +2813,7 @@
 								radio_el.checked = true;
 							}
 							else if(typeof llm_details.downloaded != 'undefined'){
-								if(llm_details.downloaded && model_name != 'voco' && llm_type != 'wakeword'){
+								if(llm_details.downloaded && !llm_details.in_use && model_name != 'voco' && llm_type != 'wakeword'){
 									let delete_model_button_el = document.createElement('span');
 									delete_model_button_el.classList.add('extension-voco-llm-model-downloaded-delete-button');
 									delete_model_button_el.textContent = '🗑';
@@ -2863,7 +2867,7 @@
 	  					  	llm_details_el.innerHTML = '<h3>' + llm_name + '</h3>';
 							llm_details_el.innerHTML += '<p>' + llm_details.description + '</p>';
 							llm_details_el.innerHTML += '<div class="extension-voco-llm-model-details"><span class="extension-voco-llm-model-filename"><span>Model: </span>' + llm_details.model + '</span>' + llm_size + llm_memory + downloaded + '</div>';
-							if(llm_type == 'tts' && llm_details.model != 'custom'){
+							if(llm_type == 'tts'){
 								llm_details_el.innerHTML += '<audio controls><source src="/extensions/voco/audio/' + llm_details.model + '.wav" type="audio/wav"></audio>';
 							}
 							llm_item_el.appendChild(llm_details_el);

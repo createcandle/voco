@@ -16,15 +16,7 @@
 		<div id="extension-voco-add-token">
             <h3>Your permission is required</h3>
 			<p>To fully use Voco you will first need to give it permission to control your things.</p>
-            <p>Use the Candle app store to open Voco's settings page. There you can give Voco permission.</p>
-			<!--
-            <ol>
-				<li>Generate and copy an authorization token from <a href="/oauth/authorize?response_type=code&client_id=local-token&scope=/things:readwrite&state=asdf">this page</a>. It's basically a very long password.</li>
-				<li>Copy that code into the field below, and click 'save'.</li>
-			</ol>
-			<textarea id="extension-voco-token-input"></textarea>
-			<button id="extension-voco-token-save-button">Save token</button><span id="extension-voco-add-token-message"></span>
-			<p class="extension-voco-select-satellites extension-voco-italic">If you want to use this device as a satellite that doesn't manage any things, you can ignore this step.</p>-->
+            <p>This normally happens automatically when you open this page. Reload the page to try again.</p>
 		</div>
 		
         
@@ -530,7 +522,7 @@
                         
 						<h2>Voice synthesis</h2>
                     
-            			<p>More realistic sounding speech can be generated using "Large Language Models". This requires relatively little extra memory. If there is not enough memory, Voco falls back to the basic voice. You can select which voice type you prefer.</p>
+            			<p>The basic voice is the fastest, and needs very little memory. The other voices sound more natural, but use about 300 Mb of memory. They share one download of 65 Mb. If there is not enough memory, Voco falls back to the basic voice.</p>
                        	
 						<ul id="extension-voco-tts-models-list" class="extension-voco-llm-models-list">
 							<li>

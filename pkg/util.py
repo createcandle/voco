@@ -1,32 +1,17 @@
 """Utility functions."""
 
-
 import os
 import re
-import time
-import shutil
 import socket
 import random
 import string
+import secrets
+import ipaddress
 import chardet
 import requests
-from requests.adapters import HTTPAdapter
 import subprocess
 from time import sleep
 from difflib import SequenceMatcher as SM
-from dateutil import tz
-#from dateutil.tz import *
-from dateutil.parser import *
-from datetime import datetime,timedelta #timezone
-
-
-
-try:
-    #from pytz import timezone
-    import pytz
-except:
-    print("ERROR, pytz is not installed. try 'pip3 install pytz'")
-
 
 color_dictionary = {
   'black': '#000000',
@@ -180,8 +165,6 @@ color_dictionary = {
 }
 
 
-
-
 def is_a_number(s):
     """ Returns True is string is a number. """
     try:
@@ -189,40 +172,24 @@ def is_a_number(s):
         return True
     except ValueError:
         return False
-    
-    
+
+
 def get_int_or_float(v):
     try:
         if is_a_number(v):
             number_as_float = float(v)
             number_as_int = int(number_as_float)
-            #print("number_as_float=" + str(number_as_float))
-            #print("number_as_int=" + str(number_as_int))
-    
-            if round(v) != v:
-                #print("vvvv float")
-                return float( int( number_as_float * 100) / 100) 
+
+            if number_as_int != number_as_float:
+                return int(number_as_float * 100) / 100
             else:
-                #print("vvvv int")
                 return number_as_int
-            """
-            if str(number_as_float) == str(number_as_int):
-                #print("--int was same as float")
-                return number_as_int
-            else:
-                #print("--int was NOT the same as float")
-                #tamed_float = float( int(number_as_float * 100) / 100)
-        
-                return float( int( number_as_float * 100) / 100) 
-                #return  float('%.2f' % number_as_float).rstrip('0').rstrip('.')
-                #return  round(number_as_float,2)
-            """
         else:
             print('Error: get_int_or_float: input was not a number')
 
     except Exception as ex:
         print("Error in get_int_or_float: " + str(ex))
-    
+
     return v
 
 
@@ -242,20 +209,13 @@ def make_comparable(value):
     return value
 
 
-
-
 def get_api_url(link_list):
     for link in link_list:
-        #print("link item = " + str(link))
         if 'rel' in link:
             if link['rel'] == 'property':
                 return link['href']
-                
+
     return link_list[0]['href']
-            
-    #return None
-
-
 
 # turns a value like " -8 degrees celcius" into " minus 8 degrees celcius"
 def replace_dash_with_minus(match_obj):
@@ -263,18 +223,17 @@ def replace_dash_with_minus(match_obj):
         return match_obj.group(1).replace('-','minus ') #"minus "
 
 
-
 def clean_up_stt_result(sentence):
     sentence = sentence.strip()
     sentence = re.sub(r"[\(\[].*?[\)\]]", "", sentence)
     return sentence.strip()
 
+
 def clean_up_string_for_speaking(sentence): # Also used in thing scanner!
-    #print("cleaning up: " + str(sentence))
     if len(sentence):
         sentence = re.sub(r"(\s\-[0-9]+)", replace_dash_with_minus, sentence)
         sentence = sentence.replace('color temp ', 'color temperature ')
-        
+
         sentence = sentence.replace('/', ' ')
         sentence = sentence.replace('\\', ' ')
         sentence = sentence.replace('+', ' plus ')
@@ -294,13 +253,9 @@ def clean_up_string_for_speaking(sentence): # Also used in thing scanner!
         sentence = sentence.replace('  ', ' ')
         sentence = sentence.replace(' .', '.')
         sentence = sentence.replace(' ,', ',')
-        
+
         sentence = sentence.strip()
-        #sentence = sentence[0].upper() + sentence[1:] # this causes issues, as this function is used in the thing scanner too
-        #print("cleaned  up: " + str(sentence))
     return sentence
-
-
 
 
 def clean_up_filename_string(filename):
@@ -314,26 +269,24 @@ def clean_up_filename_string(filename):
     filename = filename.replace('/', '__')
     return filename
 
+
 def clean_up_thing_string(sentence):
     if len(sentence):
         sentence = clean_up_string_for_speaking(sentence)
         sentence = sentence.replace(',', ' ')
         sentence = sentence.replace('  ', ' ')
-        
+
         # remove IP addresses
         ips = re.findall(r'(?:\d{1,3}\.)+(?:\d{1,3})', sentence.rstrip())
-        #print("ips: " + str(ips))
         if len(ips) > 0:
-            #print("REMOVING IP from: " + str(sentence))
             sentence = sentence.replace(ips[0], '')
-        
+
         sentence = sentence.rstrip()
     return sentence
-    
-    
+
+
 def clean_up_for_comparison(sentence):
-    #sentence = clean_up_thing_string(sentence) # TODO: in dubio. Might work just as well to strip IP addresses? Is there a risk that multiple names would start to collide?
-    sentence = clean_up_string_for_speaking(sentence) 
+    sentence = clean_up_string_for_speaking(sentence)
     sentence = sentence.lower()
     return sentence
 
@@ -343,47 +296,34 @@ def clean_up_string_for_chatting(sentence):
     try:
         sentence = sentence.strip()
         sentence = sentence.replace('  ', ' ').replace(' i ', ' I ').replace(' .', '.')
-        
+
         # If there is only one sentence, remove the trailing period
         period_counter = sentence.count('.')
-        #if period_counter == 1 and sentence[-1] == '.':
-        #    sentence = sentence[:-1]
-        
+
         # If there are multiple sentences, capitalize all of them
         if len(sentence) > 5 and period_counter > 1: #"." in sentence:
             numLetters = 0
             capitalized_parts = []
             for s in sentence.split('. '):
-                #print("s: " + str(s))
                 tmp = re.sub(r'^(\s*\w+)', lambda x:x.group(1).title(), s)
-                #print("tmp: " + str(tmp))
                 capitalized_parts.append(tmp)
                 try:
                     if s.lstrip()[0] != tmp.lstrip()[0]:
-                        numLetters += 1  
+                        numLetters += 1
                 except Exception as ex:
-                    print("error in lstrip bonanza: " + str(ex)) 
-                           
+                    print("error in lstrip bonanza: " + str(ex))
+
             sentence = '. '.join(capitalized_parts)
-        
+
         else:
             sentence = sentence.capitalize()
-            
+
         sentence = sentence.replace('  ', ' ').replace(' i ', ' I ').replace(' .', '.')
-            
+
     except Exception as ex:
         print("Error cleaning up string for chatting: " + str(ex))
     return sentence
-    
 
-def split_sentences(st):
-    sentences = re.split(r'[.?!]\s*', st)
-    if sentences[-1]:
-        return sentences
-    else:
-        return sentences[:-1]
-
-        
 
 def is_color(color_name):
     if color_name in color_dictionary:
@@ -391,40 +331,22 @@ def is_color(color_name):
     return False
 
 
-
-def color_name_to_hex(target_color):
-    print("target color: " + str(target_color))
-    try:
-        #hx = next(hex_color for hex_color, value in color_dictionary if value == color_name)
-        for current_name,current_hx in color_dictionary:
-            if str(current_name) == str(target_color):
-                print(str(target_color) + " matched " + str(current_hx))
-                return str(current_hx)
-    except:
-        print("couldn't match spoken color to a hex value. Returning red.")
-        return '#ff0000'                                   
-
+def color_name_to_hex(color_name):
+    """ Returns the original value if it's not a known color name """
+    return color_dictionary.get(str(color_name).lower(), color_name)
 
 
 def hex_to_color_name(target_hx):
-    #hx = next(hex_color for hex_color, value in color_dictionary if value == color_name)
-    #print("__hex_to_color_name: hex to work with: " + str(target_hx))
     if len(target_hx) == 7 and target_hx.startswith('#'):
-        #print("very likely a hex color")
-
         try:
             # if color is found in dict
             try:
-                #quick_color_name = next(current_color for current_color, current_hx in color_dictionary if current_hx == target_hx)
                 quick_color_name = next(key for key, value in color_dictionary.items() if value == str(target_hx))
-                
-                #if str(quick_color_name) != "sorry":
-                #print("quick color match: " + str(quick_color_name))
+
                 return str(quick_color_name)
 
             except:
                 pass
-                #print("Was not able to get a quick hex-to-color match, will try to find a neighbouring color.")
 
             target_hx = target_hx.replace("#", "")
 
@@ -432,7 +354,6 @@ def hex_to_color_name(target_hx):
             m = 16777215
             k = '000000'
             for current_color_name, current_hx in color_dictionary.items():
-            #for key in color_dictionary.keys():
                 current_hx = current_hx.replace("#", "")
 
                 a = int(target_hx[:2],16)-int(current_hx[:2],16)
@@ -441,87 +362,64 @@ def hex_to_color_name(target_hx):
 
                 v = a*a+b*b+c*c # simple measure for distance between colors
 
-                # v = (r1 - r2)^2 + (g1 - g2)^2 + (b1 - b2)^2
-
                 if v <= m:
-                    #print("smaller hex distance: " + str(v))
                     m = v
                     k = current_color_name
 
-            #print("__hex_to_color_name: matched color: " + str(color_dictionary[k]))
-            #print("__hex_to_color_name: closest matching hex color: " + str(k))
-            #slow_color_name = next(key for key, value in color_dictionary.items() if value == str(target_hx))
             return str(k)
         except Exception as ex:
             print("Error while translating hex color to human readable name: " + str(ex))
             return "red"
     else:
-        #print("String was not a hex color?")
         return target_hx
 
 
-def download_file(url, target_file):
-    #print("File to download: " + str(url))
-    #print("File to save to:  " + str(target_file))
+def download_file(url, target_file, timeout_seconds=30):
+    """ Downloads a (large) file. The target file only appears once the download has fully succeeded. Returns True on success. """
+    partial_file = str(target_file) + '.part'
     try:
-        #if intended_filename == None:
-        intended_filename = target_file.split('/')[-1]
-        with requests.get(url, stream=True) as r:
-            with open(target_file, 'wb') as f:
-                shutil.copyfileobj(r.raw, f)
+        with requests.get(str(url), stream=True, timeout=timeout_seconds) as r:
+            r.raise_for_status()
+            if 'text/html' in str(r.headers.get('Content-Type','')):
+                print("ERROR downloading file: received a webpage instead of a file from: " + str(url))
+                return False
+
+            expected_size = int(r.headers.get('Content-Length') or 0)
+            received_size = 0
+            with open(partial_file, 'wb') as f:
+                for chunk in r.iter_content(chunk_size=1024 * 1024):
+                    f.write(chunk)
+                    received_size += len(chunk)
+
+            if expected_size > 0 and 'Content-Encoding' not in r.headers and received_size != expected_size:
+                raise IOError("incomplete download: " + str(received_size) + " of " + str(expected_size) + " bytes")
+
+        os.replace(partial_file, str(target_file))
+        return True
+
     except Exception as ex:
         print("ERROR downloading file: " + str(ex))
+        if os.path.exists(partial_file):
+            os.remove(partial_file)
         return False
-    #print("download_file: returning. Filename = " + str(intended_filename))
-    return True
-
-
-
-#def run_command(command, cwd=None):
-#    try:
-#        return_code = subprocess.call(command, shell=True, cwd=cwd)
-#        return return_code
-#
-#    except Exception as ex:
-#        print("Error running shell command: " + str(ex))
-        
 
 
 def run_command(cmd, timeout_seconds=20):
+    """ Runs a shell command. Always returns a string: the output if the command succeeded, otherwise the error message (which may be empty). """
     try:
         my_env = os.environ.copy()
-        if not 'DBUS_SESSION_BUS_ADDRESS' in my_env:
-            my_env['DBUS_SESSION_BUS_ADDRESS'] = 'unix:path=/run/user/1000/bus'
-        if not 'XDG_RUNTIME_DIR' in my_env:
-            my_env['XDG_RUNTIME_DIR'] = '/run/user/1000'
-        
-        p = subprocess.run(cmd, env=my_env, timeout=timeout_seconds, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True, universal_newlines=True, text=True)
+        my_env.setdefault('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus')
+        my_env.setdefault('XDG_RUNTIME_DIR', '/run/user/1000')
+
+        p = subprocess.run(cmd, env=my_env, timeout=timeout_seconds, stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=True, text=True, errors='replace')
 
         if p.returncode == 0:
-            result_string = p.stdout;
-            if type(result_string) == 'bytes':
-                #print("result string was bytes: ", result_string)
-                result_string = result_string.split(b'\x00')
-                result_string = result_string.decode('UTF-8')
-                
-                #result_string = result_string.replace(b'\x00','')
-            #result_string = result_string.replace('\x00','')
-            #print("result_string: ", type(result_string))
-            
-            #if type(result_string) != 'str':
-            #    result_string = result_string.decode('UTF-8')
-            #print("command ran succesfully")
-            return result_string #p.stdout.decode('UTF-8') #.decode('utf-8')
-            #yield("Command success")
-        else:
-            if p.stderr:
-                return str(p.stderr) # + '\n' + "Command failed"   #.decode('utf-8'))
+            return str(p.stdout)
+        return str(p.stderr)
 
     except Exception as e:
         print("Error running command: "  + str(e) + ", cmd was: " + str(cmd))
-
-
-
+        return ''
 
 
 def run_command_with_lines(command):
@@ -530,16 +428,16 @@ def run_command_with_lines(command):
                             stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE,
                             shell=True)
-                            
+
         # Read stdout from subprocess until the buffer is empty !
         for bline in iter(p.stdout.readline, b''):
             line = bline.decode('utf-8') #decodedLine = lines.decode('ISO-8859-1')
             line = line.rstrip()
             if line: # Don't print blank lines
                 yield line
-                
+
         # This ensures the process has completed, AND sets the 'returncode' attr
-        while p.poll() is None:                                                                                                                                        
+        while p.poll() is None:
             sleep(.1) #Don't waste CPU-cycles
         # Empty STDERR buffer
         err = p.stderr.read()
@@ -547,33 +445,25 @@ def run_command_with_lines(command):
             yield("Command success")
             return True
         else:
-            # The run_command() function is responsible for logging STDERR 
+            # The run_command() function is responsible for logging STDERR
             if len(err) > 1:
                 yield("Command failed with error: " + str(err.decode('utf-8')))
                 return False
             yield("Command failed")
             return False
-            #return False
     except Exception as ex:
         print("Error running shell command: " + str(ex))
-        
-
-
-
-
 
 
 def get_pipewire_audio_controls(debug=False):
     if debug:
         print("in get_pipewire_audio_controls.")
-        #print("whoami?? " + str(run_command('strace -e connect pw-dump >/dev/null')))
     result = {'sinks':{},'sources':{},'default_audio_sink_name':None,'default_audio_sink_nice_name':None,'default_audio_sink_id':None,'default_audio_source_name':None,'default_audio_source_nice_name':None,'default_audio_source_id':None}
-    nodes = {}
     node = {}
-    
+
     #TODO: future version might just get pw-dump, as it returns lots of information in JSON format
-    
-    pw_metadata_result = run_command('pw-metadata') 
+
+    pw_metadata_result = run_command('pw-metadata')
     lines = pw_metadata_result.splitlines()
     for line in lines:
         if debug:
@@ -581,14 +471,13 @@ def get_pipewire_audio_controls(debug=False):
         if "'default.audio.sink'" in line and '"name":"' in line and '"}' in line:
             name = str(line.split('"name":"')[1])
             if '"}' in name:
-                result['default_audio_sink_name'] = str(name.split('"}')[0])  
+                result['default_audio_sink_name'] = str(name.split('"}')[0])
         if "'default.audio.source'" in line and '"name":"' in line and '"}' in line:
             name = str(line.split('"name":"')[1])
             if '"}' in name:
                 result['default_audio_source_name'] = str(name.split('"}')[0])
-    
-    
-    pw_nodes_result = run_command('pw-cli ls Node') 
+
+    pw_nodes_result = run_command('pw-cli ls Node')
     lines = pw_nodes_result.splitlines()
     lines.append(' id 999999, ')
     for line in lines:
@@ -601,10 +490,6 @@ def get_pipewire_audio_controls(debug=False):
                 if debug:
                     print("id spotted in node too, adding it to nodes dict")
                 if 'media_class' in node and (node['media_class'] == 'Audio/Sink' or node['media_class'] == 'Audio/Source'):
-                    #if node['media_class'].startswith('Video/'):
-                    #    pass
-                    #else:
-                #elif 'object_path' in node:
                     if debug:
                         print("\npipewire node - name_nick?: " + str(node))
                     nice_name = 'Audio output ' + str(node['id'])
@@ -615,9 +500,11 @@ def get_pipewire_audio_controls(debug=False):
                     if len(nice_name) > 25 and ' ' in nice_name:
                         nice_name = nice_name.split(' ')[-1]
                     node['nice_name'] = nice_name
-                    
+
                     try:
-                        node['volume'] = int(100 * float(run_command('wpctl get-volume ' + str(node['id']) ).replace('Volume: ','').strip()))
+                        # the output looks like "Volume: 0.40" or "Volume: 0.40 [MUTED]"
+                        volume_output = run_command('wpctl get-volume ' + str(node['id']))
+                        node['volume'] = int(100 * float(volume_output.replace('Volume:','').replace('[MUTED]','').strip()))
                         if node['volume'] < 0:
                             node['volume'] = 0
                         if node['volume'] > 100:
@@ -626,28 +513,25 @@ def get_pipewire_audio_controls(debug=False):
                             print("Volume: " + str(node['volume']))
                     except Exception as ex:
                         print("Error getting pipewire node volume: " + str(ex))
-                        
-                    #if 'capture' in node['object_path']:
+
                     if node['media_class'] == 'Audio/Source':
                         result['sources'][node['id']] = node
                         if result['default_audio_source_name'] != None:
                             if 'node_name' in node and node['node_name'] == result['default_audio_source_name']:
                                 result['default_audio_source_id'] = node['id']
                                 result['default_audio_source_nice_name'] = node['nice_name']
-                    
-                    #if 'playback' in node['object_path']:
+
                     if node['media_class'] == 'Audio/Sink':
                         result['sinks'][node['id']] = node
                         if result['default_audio_sink_name'] != None:
                             if 'node_name' in node and node['node_name'] == result['default_audio_sink_name']:
                                 result['default_audio_sink_id'] = node['id']
                                 result['default_audio_sink_nice_name'] = node['nice_name']
-                    
-            
+
             new_id = line.split('id ')[1]
             new_id = new_id.split(', type')[0]
             node = {'id':new_id.strip()}
-            
+
         elif '=' in line:
             if debug:
                 print(" = spotted")
@@ -659,25 +543,23 @@ def get_pipewire_audio_controls(debug=False):
                     print("split into: " + str(parts))
                     print("  attr: " + str(attr))
                     print("  val : " + str(val))
-                    
-                node[attr.strip()] = val.strip()
-                      
-    return result
 
+                node[attr.strip()] = val.strip()
+
+    return result
 
 
 def get_audio_controls(debug=False):
     if debug:
         print("in get_audio_controls.")
     audio_controls = []
-    
-    aplay_result = run_command('aplay -l') 
+
+    aplay_result = run_command('aplay -l')
     lines = aplay_result.splitlines()
     device_id = 0
     previous_card_id = 0
     for line in lines:
         if line.startswith( 'card ' ):
-            
             try:
                 if debug:
                     print(" - get_audio_controls: line: " + str(line))
@@ -686,7 +568,7 @@ def get_audio_controls(debug=False):
                     if debug:
                         print(" - get_audio_controls: line does not have two parts, skipping it")
                     continue
-                    
+
                 line_a = line_parts[0]
                 if debug:
                     print(" - get_audio_controls: line_a: " + str(line_a))
@@ -697,26 +579,19 @@ def get_audio_controls(debug=False):
                 if debug:
                     print("ERROR, get_audio_controls: caught error splitting lines: " + str(ex))
                 continue
-            
+
             card_id = int(line_a[5])
             if debug:
                 print(" - card id = " + str(card_id))
-            
-            
+
             if card_id != previous_card_id:
                 device_id = 0
-            
-            #print("device id = " + str(device_id))
-            
-            
+
             simple_card_name = re.findall(r"\:([^']+)\[", line_a)[0]
             simple_card_name = str(simple_card_name).strip()
-            
-            #print("simple card name = " + str(simple_card_name))
-            
+
             full_card_name   = re.findall(r"\[([^']+)\]", line_a)[0]
-            #print("audio full card name = " + str(full_card_name))
-            
+
             full_device_name = str(full_card_name)
             try:
                 full_device_name = re.findall(r"\[([^']+)\]", line_b)[0]
@@ -725,44 +600,38 @@ def get_audio_controls(debug=False):
             except Exception as ex:
                 if debug:
                     print(" - get_audio_controls: error getting full audio device name: " + str(ex))
-            
+
             # TODO: this used to use the full_device_name:
             human_device_name = str(full_card_name)
-            
+
             # Raspberry Pi 5
             human_device_name = human_device_name.replace("vc4-hdmi-0","Built-in video")
             human_device_name = human_device_name.replace("vc4-hdmi-1","Built-in video two")
-            
-            
-            
+
             # Raspberry Pi 4
             human_device_name = human_device_name.replace("bcm2835 Headphones","Built-in headphone jack")
             human_device_name = human_device_name.replace("bcm2835 HDMI 1","Built-in video")
             human_device_name = human_device_name.replace("bcm2835 HDMI 2","Built-in video two")
-            
+
             human_device_name = human_device_name.replace("bcm2835 ALSA","Built-in headphone jack")
             human_device_name = human_device_name.replace("bcm2835 IEC958/HDMI","Built-in video")
             human_device_name = human_device_name.replace("bcm2835 IEC958/HDMI1","Built-in video two")
-            
+
             # Raspberry Pi 3
             human_device_name = human_device_name.replace("bcm2835 Headphones","Built-in headphone jack")
-            
+
             # ReSpeaker dual microphone pi hat
             human_device_name = human_device_name.replace("seeed-2mic-voicecard","ReSpeaker headphone jack")
             human_device_name = human_device_name.replace("seeed-4mic-voicecard","ReSpeaker headphone jack")
             human_device_name = human_device_name.replace("seeed-6mic-voicecard","ReSpeaker headphone jack")
             human_device_name = human_device_name.replace("bcm2835-i2s-wm8960-hifi wm8960-hifi-0","ReSpeaker headphone jack")
-            #print("human device name = " + human_device_name)
-            
-            
-            
-            
+
             control_name = None
             complex_control_id = None
             complex_max = None
             complex_count = None
-            
-            amixer_result = run_command('amixer -c ' + str(card_id) + ' scontrols') 
+
+            amixer_result = run_command('amixer -c ' + str(card_id) + ' scontrols')
             lines = amixer_result.splitlines()
             if debug:
                 print("get_audio_controls: amixer lines: \n" + str(lines))
@@ -787,80 +656,70 @@ def get_audio_controls(debug=False):
                         if debug:
                             print(" - get_audio_controls: setting control name to None. ")
                         control_name = None
-            
-            # if there is no 'simple control', then a backup method is to get the normal control options.  
+
+            # if there is no 'simple control', then a backup method is to get the normal control options.
             else:
                 if debug:
                     print("get audio controls: no simple control found, getting complex one instead")
-                #line_counter = 0
                 amixer_result = run_command('amixer -c ' + str(card_id) + ' controls')
                 lines = amixer_result.splitlines()
                 if len(lines) > 0:
                     for line in lines:
-                        #line_counter += 1
-                        
                         line = line.lower()
                         if debug:
                             print(" - get_audio_controls: complex: line.lower = " + line)
                         if "playback" in line:
                             if debug:
                                 print(" - get_audio_controls: complex: 'playback' spotted")
-                            
+
                             numid_part = line.split(',')[0]
-                            
+
                             if numid_part.startswith("numid="):
                                 numid_part = numid_part[6:]
                                 if debug:
                                     print(" - get_audio_controls: complex: numid_part = " + str(numid_part))
-                            
-                                #complex_max = 36
+
                                 complex_count = 1 # mono
                                 complex_control_id = int(numid_part)
                                 if debug:
                                     print(" - get_audio_controls: complex: complex_control_id = " + str(complex_control_id))
-                            
+
                                 info_result = run_command('amixer -c ' + str(card_id) + ' cget numid=' + str(numid_part)) #amixer -c 1 cget numid=
-                            
+
                                 if 'values=2' in info_result:
                                     complex_count = 2 # stereo
-                                
+
                                 info_result_parts = info_result.split(',')
                                 for info_part in info_result_parts:
                                     if info_part.startswith('max='):
                                         complex_max = int(info_part[4:])
-                                        #complex_max = int(part)
-                                        #break
-                                        
-                                
-                            
+
                             break
-                            
+
                 else:
                     if debug:
                         print(" - get_audio_controls: complex: getting audio volume in complex way failed")
-                
+
             if control_name == 'mic':
                 control_name = None
-            
-            audio_controls.append({'card_id':card_id, 
-                                'device_id':device_id, 
-                                'simple_card_name':simple_card_name, 
-                                'full_card_name':str(full_card_name), 
-                                'full_device_name':str(full_device_name), 
-                                'human_device_name':str(human_device_name), 
-                                'control_name':control_name,
-                                'complex_control_id':complex_control_id, 
-                                'complex_count':complex_count, 
-                                'complex_max':complex_max }) # ,'controls':lines
 
+            audio_controls.append({'card_id':card_id,
+                                'device_id':device_id,
+                                'simple_card_name':simple_card_name,
+                                'full_card_name':str(full_card_name),
+                                'full_device_name':str(full_device_name),
+                                'human_device_name':str(human_device_name),
+                                'control_name':control_name,
+                                'complex_control_id':complex_control_id,
+                                'complex_count':complex_count,
+                                'complex_max':complex_max }) # ,'controls':lines
 
             if card_id == previous_card_id:
                 device_id += 1
-            
+
             previous_card_id = card_id
 
     return audio_controls
-
 
 
 def get_ip():
@@ -875,257 +734,122 @@ def get_ip():
     return IP
 
 
-
 def valid_ip(ip):
-    return ip.count('.') == 3 and \
-        all(0 <= int(num) < 256 for num in ip.rstrip().split('.')) and \
-        len(ip) < 16 and \
-        all(num.isdigit() for num in ip.rstrip().split('.'))
-        
-        
-        
+    try:
+        return isinstance(ipaddress.ip_address(str(ip).strip()), ipaddress.IPv4Address)
+    except ValueError:
+        return False
+
+
 def generate_random_string(length):
     letters = string.ascii_lowercase
     return ''.join(random.choice(letters) for i in range(length))
-
-
-
-
-
-
 
 #
 #  A quick scan of the network.
 #
 def avahi_detect_gateways(list_only=False):
-    #print("in avahi_detect_gateways. list_only: " + str(list_only))
-    #command = ["avahi-browse","-p","-l","-a","-r","-k","-t"] # avahi-browse -p -l -a -r -k -t
     command = ["avahi-browse","--parsable","--all","--ignore-local","--resolve","--no-fail","--no-db-lookup","--terminate"]
-    #command = "avahi-browse --all --resolve --no-db-lookup --parsable --no-fail -t"
     gateway_list = []
     satellite_targets = {}
     try:
-        
-        #print("command: " + str(command))
-        #result = subprocess.run(command, universal_newlines=True, stdout=subprocess.PIPE) #.decode())
-        #avahi_result = subprocess.checkoutput(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, shell=True, universal_newlines=True,text=True) # shell=True,
-        
-        
-        avahi_result = subprocess.check_output(command)
-        
-        #print(".hex(): " + str(avahi_result.hex() ))
-        
-        #encoding = chardet.detect(avahi_result)
-        #print("chardet: encoding: " + str(encoding))
-        #output = avahi_result.decode(str(encoding['encoding']),"ignore")
-        #result = result.stdout.decode('utf-16', 'ignore')
-        #result = run_command("avahi-browse --all --resolve --no-db-lookup --parsable --no-fail -t")
-        
-        
-        
+        try:
+            avahi_result = subprocess.check_output(command, timeout=15)
+        except subprocess.TimeoutExpired as ex:
+            # Sometimes the scan never finishes, and Voco would then never start. Use what was found so far.
+            print("Warning, avahi-browse took too long")
+            avahi_result = ex.output or b''
+
         if avahi_result == None:
             print("Error, avahi-browse result is None")
         else:
-            #print("avahi_result was not None")
-            #output = str(avahi_result.stdout)
-            #print("output: " + str(output))
-            
-            #print("chardet: encoding: " + str(encoding))
-            #result = result.stdout.decode(encoding,"ignore") #.decode(None, 'ignore')
-            #result = output.decode(encoding,"ignore")
-
             encoding = chardet.detect(avahi_result)
             if encoding and 'encoding' in encoding:
                 result = avahi_result.decode(encoding['encoding'],"ignore")
 
-                #print("avahi-browse result: " + str(result))
                 for line in str(result).splitlines():
                     if "IPv4;CandleMQTT-" in line:
-                        #print("avahi_detect_gateways: line: " + str(line))
                         # get name
                         try:
                             before = 'IPv4;CandleMQTT-'
                             after = ';_mqtt._tcp;'
                             name = line[line.find(before)+16 : line.find(after)]
-                        except Exception as ex:
-                            #print("avahi_detect_gateways: invalid name: " + str(ex))
+                        except Exception:
                             continue
-                        
+
                         # get IP
-                        #pattern = re.compile(r'(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})')
-                        #ip = pattern.search(line)[0]
-                        #lst.append(pattern.search(line)[0])
 
                         try:
                             ip_address_list = re.findall(r'(?:\d{1,3}\.)+(?:\d{1,3})', str(line))
-                            #print("avahi_detect_gateways: ip_address_list = " + str(ip_address_list))
                             if len(ip_address_list) > 0:
                                 ip_address = str(ip_address_list[0])
                                 if not valid_ip(ip_address):
                                     continue
-                        
+
                                 if ip_address not in gateway_list:
                                     gateway_list.append(ip_address)
                                     satellite_targets[ip_address] = name
-                            
-                        except Exception as ex:
+
+                        except Exception:
                             pass
-                            #print("avahi_detect_gateways: no IP address in line: " + str(ex))
-                        
-               
-                
+
     except Exception as ex:
         print("Caught error in avahi_detect_gateways: " + str(ex))
-        pass
-        
+
     if list_only:
         return gateway_list
     else:
         return satellite_targets
 
-
-
-
-
-
-
-
-
-
-
-#
-#  A quick scan of the network. Deprecated.
-#
-
-def arpa_detect_gateways(quick=True):
-    command = "arp -a"
-    gateway_list = []
-    try:
-        
-        s = requests.Session()
-        s.mount('http://', HTTPAdapter(max_retries=0))
-        s.mount('https://', HTTPAdapter(max_retries=0))
-        
-        result = subprocess.run(command, shell=True, universal_newlines=True, stdout=subprocess.PIPE) #.decode())
-        for line in result.stdout.split('\n'):
-            #print(str(line))
-            if len(line) > 10:
-                
-                if quick and "<incomplete>" in line:
-                    #print("skipping incomplete ip")
-                    continue
-                    
-                #print("--useable")
-                #name = "?"
-
-                try:
-                    ip_address_list = re.findall(r'(?:\d{1,3}\.)+(?:\d{1,3})', str(line))
-                    #print("ip_address_list = " + str(ip_address_list))
-                    ip_address = str(ip_address_list[0])
-                    if not valid_ip(ip_address):
-                        continue
-                        
-                    #print("found valid IP address: " + str(ip_address))
-                    try:
-                        test_url_a = 'http://' + str(ip_address) + "/"
-                        test_url_b = 'https://' + str(ip_address) + "/"
-                        html = ""
-                        try:
-                            response = s.get(test_url_a, allow_redirects=True, timeout=1)
-                            #print("http response: " + str(response.content.decode('utf-8')))
-                            html += response.content.decode('utf-8').lower()
-                        except Exception as ex:
-                            #print("Error scanning network for gateway using http: " + str(ex))
-                            
-                            
-                            try:
-                                response = s.get(test_url_b, allow_redirects=True, timeout=1)
-                                #print("https response: " + str(response.content.decode('utf-8')))
-                                html += response.content.decode('utf-8').lower()
-                            except Exception as ex:
-                                #print("Error scanning network for gateway using https: " + str(ex))
-                                pass
-                            
-                        if 'webthings' in html:
-                            #print("arp: WebThings controller spotted at: " + str(ip_address))
-                            #print(str(response.content.decode('utf-8')))
-                            if ip_address not in gateway_list:
-                                gateway_list.append(ip_address) #[ip_address] = "option"
-                    
-                    except Exception as ex:
-                        print("Error: could not analyse IP from arp -a line: " + str(ex))
-                        
-                except Exception as ex:
-                    print("no IP address in line: " + str(ex))
-                    
-               
-                
-    except Exception as ex:
-        print("Arp -a error: " + str(ex))
-        
-    return gateway_list
-
-   
-    
 def simpler_fuzz(s1, s2):
-    #print("Simpler Fuzz is comparing: " + str(s1) + " =?= " + str(s2))
     ratio = 0
     try:
         ratio = SM(None, s1, s2).ratio() * 100
     except Exception as ex:
         print("Error doing simpler_fuzz: " + str(ex))
-    #print(str(ratio))
     return ratio
-    
-    
+
+
 def randomWord(length=8):
     consonants = "bcdfghjklmnpqrstvwxyz"
     vowels = "aeiou"
     return "".join(random.choice((consonants, vowels)[i%2]) for i in range(length))
-    
+
+
 def generate_matrix_device_id(length=10):
-    consonants = "ABCDEFGHIJKLMNIOPQRSTUVWXYZ"
+    consonants = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     return "".join(random.choice(consonants) for i in range(length))
-    
+
+
 def randomPassword(length=12):
-    symbols = "!@#$%ˆ&*()" # string.punctuation
-    lower = string.ascii_lowercase
-    upper = string.ascii_uppercase
-    numbers = string.digits
-    
-    characters = symbols + lower + upper + numbers
-    characters_array = random.sample(characters,length)
-    return "".join(characters_array)
+    symbols = "!@#$%^&*()"
+    characters = symbols + string.ascii_letters + string.digits
+    return "".join(secrets.choice(characters) for i in range(length))
+
 
 def randomHex(random_chars=12, alphabet="0123456789abcdef"):
     r = random.SystemRandom()
     return ''.join([r.choice(alphabet) for i in range(random_chars)])
 
-    
-    
+
 def get_env():
     my_env = os.environ.copy()
-    if not "DISPLAY" in my_env:   
-        #print("get_env: adding display variable to environment")
+    if not "DISPLAY" in my_env:
         my_env["DISPLAY"] = ':0'
-    
+
     if not "XDG_RUNTIME_DIR" in my_env:
         user_index = run_command('id -u')
         if isinstance(user_index,str):
-            #print("user_index: -->" + str(user_index) + "<--")
             user_index = str(user_index).strip().rstrip()
             if user_index.isdigit():
                 my_env["XDG_RUNTIME_DIR"] = "/run/user/" + str(user_index)
-    
+
     if os.path.isdir('/home/pi/.dbus/session-bus'):
         dbus_session_lines = run_command('cat /home/pi/.dbus/session-bus/* | grep -v ^# ')
         if isinstance(dbus_session_lines,str):
             for line in dbus_session_lines.splitlines():
-                #print("DBUS line: -->" + str(line) + "<--" )
                 if '=' in line and line.startswith('DBUS_SESSION_BUS'):
-                    dbus_value = re.escape(str(line.split('=', 1)[1]))
-                    #print("dbus_value: -->" + str(dbus_value) + "<--")
-                    dbus_value = dbus_value.replace("'","")
-                    my_env[ str(line.split('=', 1)[0]).strip() ] = dbus_value
-                    
+                    dbus_value = str(line.split('=', 1)[1]).strip().replace("'","")
+                    my_env.setdefault(str(line.split('=', 1)[0]).strip(), dbus_value)
+
     return my_env

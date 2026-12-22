@@ -28,6 +28,7 @@ These are all examples. You don't have to phrase things exactly like this, the A
 - "Set the brightness of the kitchen light to 70 percent"
 - "Set the kitchen light to 70"
 - "Turn off (all) the lights"
+- "Close the curtains", "Open the blinds in the living room" or "Stop the kitchen curtain"
 #### Toggle devices at a certain time
 - "Turn on the blender in 3 minutes"
 - "Close the garage door at 23 minutes past 4"
@@ -78,6 +79,8 @@ These are all examples. You don't have to phrase things exactly like this, the A
 - Supports satellite functionality, so you can expand voice control to all rooms in your home. The devices then communicate over the local network only.
 
 # Recommended hardware
+Voco needs a 64-bit Candle Controller, for example a Raspberry Pi 4 or 5 with a 64-bit operating system. It uses PipeWire and VLC to play audio.
+
 The Playstation Eye is a 4-microphone array that can be plugged into your Raspberry Pi via USB.  It can be bought new for about $12.
 https://en.wikipedia.org/wiki/PlayStation_Eye
 
@@ -94,7 +97,7 @@ https://github.com/andrenatal/voice-addon/
 Work on Voco was supported by the SHERPA project, a H2020 research project into AI issues by the European Union.
 https://project-sherpa.eu
 
-You can learn mote about the Candle privacy friendly smart home project at:
+You can learn more about the Candle privacy friendly smart home project at:
 https://www.candlesmarthome.com
 and
 http://www.sherpapieces.eu/overview/candle
