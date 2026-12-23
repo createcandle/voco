@@ -2,6 +2,7 @@
 
 import os
 import re
+import wave
 import socket
 import random
 import string
@@ -846,6 +847,22 @@ def cpu_has_feature(feature):
     except Exception as ex:
         print("Error, could not read the features of the processor: " + str(ex))
     return False
+
+
+# Whisper normally always processes 30 seconds of audio, even if the recording is much shorter.
+# This calculates how much it should process: 50 steps per second, and never less than the recording itself,
+# as that makes it slow and inaccurate. Less than 15 seconds (768) causes more mistakes. 0 means all 30 seconds.
+def whisper_audio_context(wav_path):
+    try:
+        with wave.open(str(wav_path), 'rb') as wav_file:
+            seconds = wav_file.getnframes() / wav_file.getframerate()
+        steps = int((seconds + 1) * 50)
+        steps = max(768, (steps // 64 + 1) * 64)
+        if steps < 1500:
+            return steps
+    except Exception as ex:
+        print("Error, could not get the length of the recording: " + str(ex))
+    return 0
 
 
 def get_env():

@@ -196,9 +196,18 @@ class IntentRouterMixin:
         if len(all_possible_intents) == 0 and self.persistent_data['is_satellite'] == False:
             if self.DEBUG:
                 print("POSSIBLE INTENTS LIST IS EMPTY")
-            if self.advanced_stt_is_available():
+            is_exact_text = intent_message.get('origin') != 'voice' or str(intent_message.get('id')).endswith('fafafafa')
+            if is_exact_text: # It was typed, or AI speech recognition has already been used. There is no recording to listen to again.
+                if self.find_assistant_controller() != None:
+                    self.ask_ai_assistant(sentence,intent=intent_message)
+                else:
+                    self.speak("Sorry, I don't understand. ",intent=intent_message)
+            elif self.advanced_stt_is_available():
                 self.try_again_via_assistant = True
-                self.try_llm_stt()
+                if intent_message.get('siteId') == self.persistent_data['site_id']:
+                    self.try_llm_stt(intent_message)
+                else:
+                    self.try_llm_stt()
             else:
                 self.explain_missing_stt(sentence, intent_message)
             return
@@ -1015,7 +1024,9 @@ class IntentRouterMixin:
                         print(" - fastest_controller_last_ping_time delta: " + str(int(time.time() - self.fastest_controller_last_ping_time)))
                         print(" - message_passed_to_other_controller: " + str(message_passed_to_other_controller))
                     if should_try_next_intent(voice_message) and not voice_message.startswith("Sorry, I couldn't find the "): # that one is about curtains
-                        if self.DEBUG:
+                        if intent_message.get('origin') != 'voice' and message_passed_to_other_controller == False:
+                            self.speak(voice_message,intent=intent_message) # a typed command should always get a response
+                        elif self.DEBUG:
                             self.speak("Debug, almost spoke: " + str(voice_message), intent=intent_message)
                     else:
                         self.speak(voice_message,intent=intent_message)
@@ -1187,7 +1198,8 @@ class IntentRouterMixin:
             if self.DEBUG:
                 print("parse_text: local command")
 
-            if self.current_snips_session_id == '':
+            # If the response should be spoken there is no prefix, and Snips would then start listening to the microphone
+            if self.current_snips_session_id == '' and origin != 'voice':
                 if self.DEBUG:
                     print("experimental: parse_text: calling startSession")
                 self.mqtt_client.publish("hermes/dialogueManager/startSession",json.dumps({"init":{"type":"action","canBeEnqueued": False},"siteId":modified_site_id, "customData":{'origin':origin,"last_text_command":self.last_text_command,"should":"parse_text"} }))
@@ -1195,6 +1207,8 @@ class IntentRouterMixin:
             if origin == 'text' or origin == 'signal' or origin == 'matrix' or origin == 'llm_stt' or origin == 'voice':
                 details = {'siteId':str(self.persistent_data['site_id']),'origin':origin}
                 self.query_intent(self.last_text_command, details, transfer=details)
+                if origin == 'voice':
+                    self.last_text_command = ''
 
         elif self.mqtt_second_connected:
             if self.persistent_data['is_satellite'] == False:

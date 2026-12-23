@@ -12,7 +12,7 @@ import subprocess
 
 import requests
 
-from .util import get_env, clean_up_stt_result
+from .util import get_env, clean_up_stt_result, whisper_audio_context
 
 
 class SpeechToTextMixin:
@@ -265,10 +265,11 @@ class SpeechToTextMixin:
     # Sends a wave file to the local STT server. Returns a JSON string, or None if it failed.
     def query_stt_server(self, wav_path):
         try:
+            audio_ctx = whisper_audio_context(wav_path)
             with open(str(wav_path), 'rb') as f:
                 stt_response = requests.post('http://' + str(self.internal_ip) + ':' + str(self.llm_stt_port) + '/inference',
                                         files={'file':('recording.wav', f, 'audio/wav')},
-                                        data={'temperature':'0.2', 'temperature_inc':'0.2', 'response_format':'json'},
+                                        data={'temperature':'0.2', 'temperature_inc':'0.2', 'response_format':'json', 'audio_ctx':str(audio_ctx)},
                                         timeout=30) # If this takes more than 30 seconds..
             stt_response.raise_for_status()
             return stt_response.text

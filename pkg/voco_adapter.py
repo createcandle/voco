@@ -254,6 +254,7 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         # STT
         self.llm_stt_enabled = False
         self.llm_stt_binary_name = 'whisper_server'
+        self.llm_stt_fast_binary_name = 'whisper_server-dotprod' # uses instructions that the processor of the Raspberry Pi 5 has
         self.llm_stt_minimal_memory = 600
         self.llm_stt_not_enough_memory = False
         self.llm_stt_always_use = False # EXPERIMENTAL. always let STT figure out the spoken sentence instead of Snips. Slower, but more accurate.
@@ -534,6 +535,9 @@ class VocoAdapter(AudioMixin, SpeechMixin, PhononMixin, ConfigMixin, ConnectionM
         self.recording_dir_path = os.path.join(self.data_dir_path, 'recording')
         self.llm_stt_dir_path = os.path.join(self.llm_data_dir_path, 'stt')
         self.llm_stt_binary_path = os.path.join(self.addon_dir_path,'llm','stt', self.llm_stt_binary_name)
+        fast_stt_binary_path = os.path.join(self.addon_dir_path,'llm','stt', self.llm_stt_fast_binary_name)
+        if cpu_has_feature('asimddp') and cpu_has_feature('asimdhp') and os.path.isfile(fast_stt_binary_path):
+            self.llm_stt_binary_path = fast_stt_binary_path
 
         # Assistant
         self.llm_assistant_addon_dir_path = os.path.join(self.addon_dir_path,'llm','assistant')

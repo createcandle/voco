@@ -363,13 +363,11 @@
                 }
 				
 				text_chat_container.innerHTML = '';
-				
+				this.text_chat_messages = [];
+				this.reset_to_allow_sending_text_chat();
 				
 				if(this.llm_assistant_started){
 					this.reset_assistant();
-				}
-				else{
-					
 				}
 			});
 			
@@ -1701,6 +1699,11 @@
 
 
 				const text_commands_container_el = this.view.querySelector('#extension-voco-text-commands-container')
+				// If there was no response to the text command for 30 seconds, allow sending a new command
+				if(this.busy_doing_text_chat_command && this.last_text_chat_start_time != 0 && (Date.now() - this.last_text_chat_start_time) > 30000){
+					this.reset_to_allow_sending_text_chat();
+				}
+
 				// Update text chat
 				if(typeof body['text_response'] != 'undefined'){
 					if(this.previous_text_chat_response == null){
@@ -2118,13 +2121,6 @@
 			}
 			
 			console.log("this.busy_doing_text_chat_command, this.last_text_chat_start_time: ", this.busy_doing_text_chat_command, Math.round((now_stamp - this.last_text_chat_start_time) / 1000) + ' seconds ago');
-			// If there was no response to the command for 30 seconds, allow sending a new command
-			if(this.busy_doing_text_chat_command && this.last_text_chat_start_time != 0 && (now_stamp - this.last_text_chat_start_time) > 30000){
-				this.reset_to_allow_sending_text_chat();
-			}
-				
-			
-			
 			
 			if(this.text_chat_messages.length == 0){
 				if(this.debug){
@@ -2161,7 +2157,11 @@
 			
 			this.reset_to_allow_sending_text_chat();
 			
-			for( let c = 0; c < this.text_chat_response.length; c++){
+			// An answer can arrive in parts. Only show the sentences that are new.
+			const shown = this.previous_text_chat_response;
+			const is_continuation = shown.every((sentence, index) => sentence == this.text_chat_response[index]);
+			
+			for( let c = is_continuation ? shown.length : 0; c < this.text_chat_response.length; c++){
 				let nicer_text = this.text_chat_response[c];
 				
 				if( this.previous_text_chat_response.indexOf(nicer_text) != -1){

@@ -530,6 +530,8 @@ class AssistantMixin:
         else:
             if self.DEBUG:
                 print("really_ask_ai_assistant: almost computed/sent a message to assistant that is more likely to be a device command: " + str(original_voice_message))
+            if origin != 'voice':
+                self.speak("Sorry, I don't understand. ",intent)
             self.llm_assistant_continue_conversation = 0
 
         self.llm_assistant_countdown = 0

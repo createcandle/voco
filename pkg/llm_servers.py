@@ -20,7 +20,8 @@ class LlmServersMixin:
             self.llm_stt_process.kill()
 
         self.stop_phonon()
-        os.system('pkill -f ' + str(self.llm_stt_binary_path))
+        # Without '-dotprod' this matches both speech recognition programs, so also one that an older version of Voco left running
+        os.system('pkill -f ' + str(os.path.join(self.addon_dir_path,'llm','stt', self.llm_stt_binary_name)))
         os.system('pkill -f ' + str(self.llm_assistant_binary_path))
 
         for file_path in [self.llm_generated_text_file_path, self.llm_assistant_output_file_path]:
